@@ -1,6 +1,6 @@
 export const APP_NAME = 'Мои путешествия';
 export const APP_DESCRIPTION =
-  'Премиальная платформа для поиска путешествий по всему миру. От тропических пляжей до заснеженных вершин.';
+  'Туры с перелётом и отели без перелёта. Выберите направление и даты поездки, сравните предложения и перейдите к бронированию.';
 export const DEFAULT_OG_IMAGE = '/og-travel.jpg';
 export const DEFAULT_PAGE_SIZE = 9;
 export const ADMIN_ROLES = ['admin'] as const;

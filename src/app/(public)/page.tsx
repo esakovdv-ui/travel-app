@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { buildMetadata } from '@/lib/seo';
-import { APP_NAME } from '@/lib/constants';
+import { APP_NAME, APP_DESCRIPTION } from '@/lib/constants';
 import { readThematicRows, fetchRowHotels, type ThematicRowHotels } from '@/lib/thematic-rows';
 import { readSearchTags } from '@/lib/search-tags';
 import type { HotelData } from '@/components/tours/hotel-card';
@@ -26,7 +26,7 @@ function tagIcon(icon: string) {
 export const metadata = buildMetadata({
   title: APP_NAME,
   description:
-    'Современный сервис для поиска путешествий: тёплые страны, северные направления и активные маршруты в одном премиальном интерфейсе.'
+    APP_DESCRIPTION
 });
 
 export default async function HomePage() {

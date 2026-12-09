@@ -21,7 +21,7 @@ export function SiteFooter() {
           <div className={styles.brand}>
             <BrandLogo className={styles.logo} inverted />
             <p className={styles.tagline}>
-              Современный travel-сервис для северных, южных и активных маршрутов с акцентом на чистый выбор и крупную фотографию.
+              Туры с перелётом и отели без перелёта. Выберите направление и даты поездки.
             </p>
           </div>
 
