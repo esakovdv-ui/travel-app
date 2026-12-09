@@ -5,7 +5,7 @@ from pathlib import Path
 import shutil
 import subprocess
 
-config = Path('/etc/nginx/sites-available/travel-app')
+config = Path('/etc/nginx/sites-enabled/travel-app').resolve()
 original = config.read_text()
 anchor = '    server_name motrip.ru www.motrip.ru;'
 rule = '    if ($host = www.motrip.ru) { return 301 https://motrip.ru$request_uri; }'
@@ -20,7 +20,9 @@ updated = updated.replace(
 if rule in original.split('server {', 2)[1]:
     raise SystemExit('Canonical redirect already configured')
 
-backup = config.with_name('travel-app.before-www-' + datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ'))
+backup_dir = Path('/var/backups/nginx')
+backup_dir.mkdir(parents=True, exist_ok=True)
+backup = backup_dir / ('travel-app.before-www-' + datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ'))
 shutil.copy2(config, backup)
 try:
     config.write_text(updated)
