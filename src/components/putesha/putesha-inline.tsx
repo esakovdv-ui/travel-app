@@ -20,7 +20,7 @@ export function PuteshaInline() {
       ready.current = true;
       if (timer.current) clearTimeout(timer.current);
       setUnavailable(false);
-      setHeight(Math.min(16000, Math.max(220, Math.ceil(value))));
+      setHeight(Math.min(16000, Math.max(120, Math.ceil(value))));
     }
     window.addEventListener('message', measure);
     frame.current?.contentWindow?.postMessage({ type: 'putesha:measure' }, window.location.origin);
