@@ -11,7 +11,7 @@
     "id": "egypt",
     "label": "Египет",
     "icon": "umbrella",
-    "href": "/tours?toCountry=EG&toCity=Hurghada",
+    "href": "/tours?toCountry=EG",
     "enabled": true,
     "order": 1
   },
@@ -19,7 +19,7 @@
     "id": "thai",
     "label": "Таиланд",
     "icon": "airplane-takeoff",
-    "href": "/tours?toCountry=TH&toCity=Phuket",
+    "href": "/tours?toCountry=TH",
     "enabled": true,
     "order": 2
   },
