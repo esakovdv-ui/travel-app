@@ -128,7 +128,7 @@
 .orbit {
   display: grid;
   place-items: center;
-  height: 76px;
+  height: 104px;
   color: var(--c-blue);
   pointer-events: none;
 }
