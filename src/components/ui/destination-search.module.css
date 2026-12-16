@@ -9,7 +9,9 @@
   outline: none;
   background: transparent;
   font-size: 16px;
-  padding: 0 18px 0 0;
+  padding: 0 32px 0 0;
+  box-sizing: border-box;
+  line-height: 20px;
   min-width: 0;
   color: var(--c-text);
   font-family: inherit;
@@ -23,7 +25,7 @@
   right: -12px;
   width: 42px;
   height: 42px;
-  top: 50%;
+  top: 0;
   transform: translateY(-50%);
   background: none;
   border: none;
@@ -31,7 +33,9 @@
   color: var(--c-text-muted);
   font-size: 21px;
   line-height: 1;
-  padding: 0 4px;
+  padding: 0;
+  display: grid;
+  place-items: center;
 }
 .clearBtn:hover {
   color: var(--c-text);

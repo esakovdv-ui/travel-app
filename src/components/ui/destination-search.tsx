@@ -36,7 +36,7 @@ function readRecent(): Choice[] {
 }
 
 export function DestinationSearch({ value, onChange, onSelect }: Props) {
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(value?.label ?? '');
   const [recent, setRecent] = useState<Choice[]>([]);
   const [remote, setRemote] = useState<{ q: string; hotels: Choice[]; partial?: boolean; error?: boolean }>();
   const [active, setActive] = useState(-1);
@@ -48,7 +48,11 @@ export function DestinationSearch({ value, onChange, onSelect }: Props) {
   const local = useMemo(() => places(q), [q]);
   useEffect(() => {
     setRecent(readRecent());
-    input.current?.focus();
+    const field = input.current;
+    if (field) {
+      field.focus();
+      field.setSelectionRange(field.value.length, field.value.length);
+    }
   }, []);
   useEffect(() => {
     if (q && q.length < 3) return;
@@ -107,7 +111,7 @@ export function DestinationSearch({ value, onChange, onSelect }: Props) {
         className={styles.input}
         autoComplete="off"
         maxLength={80}
-        placeholder={value?.label ?? 'Страна, курорт, город или отель'}
+        placeholder="Страна, курорт, город или отель"
         role="combobox"
         aria-label="Куда"
         aria-expanded="true"
@@ -120,7 +124,7 @@ export function DestinationSearch({ value, onChange, onSelect }: Props) {
           if (e.nativeEvent.isComposing) return;
           if (e.key === 'Enter') {
             e.preventDefault();
-            const item = selected ?? (q ? visible[0] : undefined);
+            const item = selected ?? value ?? (q ? visible[0] : undefined);
             if (item) choose(item);
           }
           if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -186,18 +190,16 @@ export function DestinationSearch({ value, onChange, onSelect }: Props) {
           </button>
         )}
         <div role="status">
-          {waiting ? (
+          {visible.length > 0 ? null : waiting ? (
             <p className={styles.empty}>Ищем отели…</p>
           ) : q && result?.error ? (
             <p className={styles.empty}>Поиск отелей временно недоступен</p>
           ) : q && result?.partial ? (
-            <p className={styles.empty}>Каталог отелей обновляется. Показаны доступные варианты.</p>
+            <p className={styles.empty}>Пока не нашли этот отель. Попробуйте позже или укажите город.</p>
           ) : (
-            !visible.length && (
-              <p className={styles.empty}>
-                Не нашли совпадений. Попробуйте часть названия или укажите город.
-              </p>
-            )
+            <p className={styles.empty}>
+              Не нашли совпадений. Попробуйте часть названия или укажите город.
+            </p>
           )}
         </div>
       </div>
