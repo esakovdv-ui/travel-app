@@ -1,0 +1,2 @@
+# UTC server. Mondays from 10:00 to 13:45 Moscow. Retry failures and allow one late supplement.
+0,15,30,45 7-10 * * 1 root /usr/bin/python3 -I /opt/motrip-seo/report.py weekly >> /var/lib/motrip-seo/report.log 2>&1
