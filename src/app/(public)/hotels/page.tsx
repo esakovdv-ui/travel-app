@@ -82,6 +82,7 @@ function HotelsPageInner() {
       searchType:    'hotel',
       ...(searchParams.get('endDateFrom') ? { endDateFrom: searchParams.get('endDateFrom')! } : {}),
       ...(searchParams.get('endDateTill') ? { endDateTill: searchParams.get('endDateTill')! } : {}),
+      ...(searchParams.get('hotelId') ? { hotelId: searchParams.get('hotelId')! } : {}),
       ...(searchParams.get('toCity') ? { toCity: searchParams.get('toCity')! } : {}),
       ...(Number(searchParams.get('kids') ?? 0) > 0 ? {
         kids:     searchParams.get('kids')!,
@@ -94,7 +95,7 @@ function HotelsPageInner() {
       .then(data => {
         if (controller.signal.aborted) return;
         if (!data.success) throw new Error(data.error);
-        if (country.toUpperCase() !== 'RU' && data.complete === true &&
+        if (!params.has('hotelId') && country.toUpperCase() !== 'RU' && data.complete === true &&
             Array.isArray(data.hotels) && data.hotels.length === 0) {
           const tourParams = new URLSearchParams(searchParams.toString());
           tourParams.set('fromHotels', '1');
@@ -186,7 +187,9 @@ function HotelsPageInner() {
       {!loading && !error && hotels.length === 0 && (
         <div className={styles.empty}>
           {searched
-            ? 'По вашему запросу ничего не найдено — попробуйте другую дату или страну'
+            ? searchParams.get('hotelId')
+              ? 'Для этого отеля предложений не найдено. Измените даты или выберите другое направление.'
+              : 'По вашему запросу ничего не найдено — попробуйте другую дату или страну'
             : 'Выберите направление и даты, затем нажмите «Поиск»'}
         </div>
       )}

@@ -52,6 +52,7 @@ function ToursPageInner() {
     const startDateFrom = searchParams.get('startDateFrom') ?? searchParams.get('startDate');
     if (!startDateFrom) return;
 
+    const controller = new AbortController();
     setLoading(true);
     setError(null);
     setHotels([]);
@@ -72,6 +73,7 @@ function ToursPageInner() {
       searchType:    'package',
       ...(searchParams.get('endDateFrom') ? { endDateFrom: searchParams.get('endDateFrom')! } : {}),
       ...(searchParams.get('endDateTill') ? { endDateTill: searchParams.get('endDateTill')! } : {}),
+      ...(searchParams.get('hotelId') ? { hotelId: searchParams.get('hotelId')! } : {}),
       ...(searchParams.get('toCity') ? { toCity: searchParams.get('toCity')! } : {}),
       ...(Number(searchParams.get('kids') ?? 0) > 0 ? {
         kids:     searchParams.get('kids')!,
@@ -79,9 +81,10 @@ function ToursPageInner() {
       } : {}),
     });
 
-    fetch(`/api/search?${params}`)
+    fetch(`/api/search?${params}`, { signal: controller.signal })
       .then(r => r.json())
       .then(data => {
+        if (controller.signal.aborted) return;
         if (!data.success) throw new Error(data.error);
         setHotels(data.hotels ?? []);
         setWl({
@@ -92,8 +95,9 @@ function ToursPageInner() {
         });
         setFilters(data.filters ?? {});
       })
-      .catch(err => setError(toUserSearchError(err)))
-      .finally(() => setLoading(false));
+      .catch(err => { if (!controller.signal.aborted) setError(toUserSearchError(err)); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
   }, [searchParams]);
 
   const filtered = useMemo(() => applyFilters(hotels, active), [hotels, active]);
@@ -168,7 +172,9 @@ function ToursPageInner() {
       {!loading && !error && hotels.length === 0 && (
         <div className={styles.empty}>
           {searched
-            ? 'По вашему запросу ничего не найдено — попробуйте другую дату или страну'
+            ? searchParams.get('hotelId')
+              ? 'Для этого отеля предложений не найдено. Измените даты или выберите другое направление.'
+              : 'По вашему запросу ничего не найдено — попробуйте другую дату или страну'
             : 'Выберите направление и даты, затем нажмите «Поиск»'}
         </div>
       )}
