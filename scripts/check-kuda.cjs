@@ -50,3 +50,8 @@ test('stable keys and restored hotel ID', () => {
   assert.equal(hotel.kind, 'Отель');
   assert.notEqual(api.keyFor(hotel), api.keyFor(api.places('Белек')[0]));
 });
+test('restore the resort from an Egypt guide without changing the search key', () => {
+  const sharm = api.restore({ toCountry: 'EG', toCity: 'Sharm el-Sheikh' });
+  assert.match(sharm.label, /^Шарм/);
+  assert.equal(sharm.toCity, 'Sharm el-Sheikh');
+});

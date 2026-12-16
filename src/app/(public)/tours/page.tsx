@@ -6,6 +6,7 @@ import { HotelCard, HotelData } from '@/components/tours/hotel-card';
 import { FiltersPanel, FiltersData, ActiveFilters, EMPTY_FILTERS } from '@/components/tours/filters-panel';
 import { Preloader } from '@/components/ui/preloader';
 import { toUserSearchError } from '@/lib/search-errors';
+import { matchTourPrice, readTourFilters } from '@/lib/tour-filters';
 import { toursLabel } from '@/lib/utils';
 import styles from './tours.module.css';
 import { wlBaseUrl as resolveWlBaseUrl, type WlSearchContext } from '@/lib/wl-link';
@@ -17,20 +18,14 @@ const HotelMap = dynamic(
 
 function applyFilters(hotels: HotelData[], f: ActiveFilters): HotelData[] {
   return hotels.filter(h => {
-    if (f.priceMin !== null && h.min_price < f.priceMin) return false;
-    if (f.priceMax !== null && h.min_price > f.priceMax) return false;
     if (f.stars.length > 0 && !f.stars.includes(h.hotel.stars)) return false;
     if (f.ratingMin !== null && h.hotel.rating < f.ratingMin) return false;
-    if (f.meals.length > 0) {
-      const hotelMeals = Object.keys(h.pansion_prices ?? {});
-      if (!f.meals.some(m => hotelMeals.includes(m))) return false;
-    }
     if (f.regions.length > 0 && !f.regions.includes(h.hotel.region_name)) return false;
     if (f.line.length > 0 && !f.line.includes(h.hotel.features?.line ?? 0)) return false;
     if (f.beachType.length > 0 && !f.beachType.includes(h.hotel.features?.beach_type ?? '')) return false;
     if (f.instantConfirm && !h.extras?.instant_confirm) return false;
     return true;
-  });
+  }).map(h => matchTourPrice(h, f)).filter(h => h !== null);
 }
 
 function ToursPageInner() {
@@ -58,7 +53,7 @@ function ToursPageInner() {
     setHotels([]);
     setWl(undefined);
     setFilters({});
-    setActive(EMPTY_FILTERS);
+    setActive({ ...EMPTY_FILTERS, ...readTourFilters(searchParams) });
     setSearched(true);
 
     const params = new URLSearchParams({

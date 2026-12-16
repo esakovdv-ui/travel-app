@@ -33,7 +33,10 @@ export interface SearchBarSnapshot {
   guestsLabel: string;
 }
 
+import type { GuideSelection } from '@/lib/guide-search';
+
 interface Props {
+  guide?: boolean;
   initialValues?: Partial<SearchBarValues>;
   onSearch: (v: SearchBarValues) => void;
   loading?: boolean;
@@ -96,7 +99,7 @@ function nightsWord(n: number) {
 }
 
 export function SearchBar({
-  initialValues, onSearch, loading,
+  guide, initialValues, onSearch, loading,
   showTabs = false, initialTab, tab: tabProp, onTabChange, onValuesChange,
 }: Props) {
   const [internalTab, setInternalTab] = useState<SearchTab>(
@@ -121,6 +124,21 @@ export function SearchBar({
   const [kids, setKids] = useState(initialValues?.kids ?? 0);
   const [kidsAges, setKidsAges] = useState<number[]>(initialValues?.kidsAges ?? []);
   const [activeField, setActiveField] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!guide) return;
+    function selectPlace(event: Event) {
+      const { country, city } = (event as CustomEvent<GuideSelection>).detail;
+      if (country) {
+        const place = restore({ toCountry: country, toCity: city });
+        if (!place) return;
+        setDestination(place);
+      }
+      setActiveField(country || destination ? 'when' : 'where');
+    }
+    window.addEventListener('guide-select', selectPlace);
+    return () => window.removeEventListener('guide-select', selectPlace);
+  }, [guide, destination]);
   const wrapRef = useRef<HTMLDivElement>(null);
 
   // Закрываем поповер при клике вне компонента
@@ -215,7 +233,7 @@ export function SearchBar({
       )}
 
       <form onSubmit={handleSubmit} className={styles.form}>
-        <div className={`${styles.bar} ${showFromCity ? styles.barTours : ''}`}>
+        <div className={`${styles.bar} ${showFromCity ? styles.barTours : ''} ${guide && showFromCity ? styles.guideTours : ''}`}>
 
           {/* Откуда — только для туров */}
           {showFromCity && (<>
@@ -289,7 +307,7 @@ export function SearchBar({
               {whenLabel ?? 'Выберите даты'}
             </span>
             {activeField === 'when' && (
-              <div className={`${styles.popover} ${styles.popoverCalendar}`} onClick={e => e.stopPropagation()}>
+              <div className={`${styles.popover} ${styles.popoverCalendar} ${guide ? styles.guideCalendar : ''}`} onClick={e => e.stopPropagation()}>
                 <button
                   type="button"
                   className={styles.calendarClose}
@@ -322,7 +340,7 @@ export function SearchBar({
               </span>
               <span className={styles.segValue}>{guestsLabel}</span>
             </div>
-            <button className={styles.submitBtn} type="submit" disabled={loading}>
+            <button className={styles.submitBtn} aria-label="Поиск" type="submit" disabled={loading}>
               <MagnifyingGlassIcon weight="bold" size={15} />
               <span className={styles.submitBtnText}>{loading ? 'Ищем...' : 'Поиск'}</span>
             </button>

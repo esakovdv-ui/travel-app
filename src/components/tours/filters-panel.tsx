@@ -56,6 +56,7 @@ const MEAL_NAMES: Record<string, string> = {
   BB:  'Завтрак',
   FB:  'Полный пансион',
   RO:  'Без питания',
+  AIL: 'Всё включено с ограничениями',
 };
 
 const BEACH_TYPE_NAMES: Record<string, string> = {

@@ -42,6 +42,7 @@ const MEAL_NAMES: Record<string, string> = {
   BB:  'Завтрак',
   FB:  'Полный пансион',
   RO:  'Без питания',
+  AIL: 'Всё включено с ограничениями',
 };
 
 const BEACH_SURFACE: Record<string, string> = {
@@ -60,7 +61,7 @@ function ratingClass(r: number) {
 function bestMeal(pansion_prices?: Record<string, number>) {
   if (!pansion_prices) return null;
   // Приоритет: UAI > AI > HB > FB > BB > RO
-  const order = ['UAI', 'AI', 'HB', 'FB', 'BB', 'RO'];
+  const order = ['UAI', 'AI', 'AIL', 'HB', 'FB', 'BB', 'RO'];
   for (const key of order) {
     if (pansion_prices[key]) return { code: key, name: MEAL_NAMES[key] ?? key, price: pansion_prices[key] };
   }

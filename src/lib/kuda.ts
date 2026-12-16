@@ -124,6 +124,11 @@ export function restore(v?: Partial<Choice>): Choice | null {
   const match = index.find((x) => x.choice.toCountry === v.toCountry && x.choice.toCity === v.toCity);
   if (match) return match.choice;
   if (!v.toCity) return null;
+  // Old guide links can differ from the catalogue in hyphens or capitalization.
+  const key = normalize(v.toCity);
+  const legacy = index.find(({ choice }) =>
+    choice.toCountry === v.toCountry && choice.toCity && normalize(choice.toCity) === key);
+  if (legacy) return { ...legacy.choice, toCity: v.toCity };
   return {
     label: v.toCity,
     toCity: v.toCity,

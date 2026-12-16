@@ -24,6 +24,7 @@ export const DESTINATIONS: Country[] = [
       { nameRu: 'Сиде',            nameEn: 'Side' },
       { nameRu: 'Бодрум',          nameEn: 'Bodrum' },
       { nameRu: 'Мармарис',        nameEn: 'Marmaris' },
+      { nameRu: 'Фетхие', nameEn: 'Fethiye' },
       { nameRu: 'Стамбул',         nameEn: 'Istanbul' },
     ],
   },
@@ -166,13 +167,14 @@ export interface DestinationOption {
 }
 
 export const DESTINATION_OPTIONS: DestinationOption[] = DESTINATIONS.flatMap(country =>
-  country.cities.map(city => ({
+  [{ label: country.nameRu, labelShort: country.nameRu, toCountry: country.iso2,
+    toCity: '', category: country.category }, ...country.cities.map(city => ({
     label: `${city.nameRu}, ${country.nameRu}`,
     labelShort: city.nameRu,
     toCountry: country.iso2,
     toCity: city.nameEn,
     category: country.category,
-  }))
+  }))]
 );
 
 // Только страны (для простого select)
