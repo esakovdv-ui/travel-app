@@ -1,3 +1,4 @@
+import { GuideLinks } from '@/components/guides/guide';
 import Link from 'next/link';
 import { buildMetadata } from '@/lib/seo';
 import { APP_NAME, APP_DESCRIPTION } from '@/lib/constants';
@@ -73,6 +74,10 @@ export default async function HomePage() {
         {thematicRows.map((collection) => (
           <ThematicRowBlock key={collection.id} collection={collection} />
         ))}
+      </section>
+      <section className="shell">
+        <h2><Link href="/destinations">Направления</Link> и <Link href="/collections">подборки</Link></h2>
+        <GuideLinks />
       </section>
     </main>
   );

@@ -1,5 +1,6 @@
 'use client';
 
+import { guideCountries, guideGoal } from '@/lib/guide-search';
 import Link from 'next/link';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -64,6 +65,7 @@ function SearchBarFromURL({
 export function SiteHeader({ initialUser }: { initialUser?: UserMenuUser | null }) {
   const pathname = usePathname();
   const router   = useRouter();
+  const isGuide = Object.hasOwn(guideCountries, pathname);
   const isHome     = pathname === '/';
   const isTours    = pathname === '/tours';
   const isHotels   = pathname === '/hotels';
@@ -86,9 +88,9 @@ export function SiteHeader({ initialUser }: { initialUser?: UserMenuUser | null 
 
   // Sync tab with current route
   useEffect(() => {
-    if (isTours)  setActiveTab('experiences');
+    if (isTours || isGuide) setActiveTab('experiences');
     else if (isHotels) setActiveTab('stays');
-  }, [isTours, isHotels]);
+  }, [isTours, isHotels, isGuide]);
 
   useEffect(() => { setIsMenuOpen(false); }, [pathname]);
 
@@ -155,13 +157,14 @@ export function SiteHeader({ initialUser }: { initialUser?: UserMenuUser | null 
       if (value) params.set(name, value);
     }
     const route = v.tab === 'experiences' ? '/tours' : '/hotels';
+    if (isGuide) guideGoal('guide_search', pathname);
     router.push(`${route}?${params}`);
     setSearchOpen(false);
   }
 
-  const showFullSearch  = (isHome && (!scrolled || searchOpen)) || isSearchPage;
+  const showFullSearch  = (isHome && (!scrolled || searchOpen)) || isSearchPage || isGuide;
   const showTabsInRow   = showFullSearch;
-  const showNav         = !isHome && !isSearchPage;
+  const showNav         = !isHome && !isSearchPage && !isGuide;
   /** на главной шапка свёрнута: строка поиска схлопнута, в центре — пилл */
   const collapsed       = isHome && scrolled && !searchOpen;
 
@@ -218,7 +221,7 @@ export function SiteHeader({ initialUser }: { initialUser?: UserMenuUser | null 
     <>
       {searchOpen && <div className={styles.backdrop} onClick={() => setSearchOpen(false)} />}
 
-      <header ref={headerRef} className={`${styles.header} ${showFullSearch ? styles.headerExpanded : ''}`}>
+      <header ref={headerRef} style={{ '--guide-header': `${headerHeight}px` } as React.CSSProperties} className={`${styles.header} ${showFullSearch ? styles.headerExpanded : ''}`}>
         <div className={`shell ${styles.inner}`}>
           <Link className={styles.brand} href="/">
             <BrandLogo className={styles.logo} />
@@ -288,7 +291,7 @@ export function SiteHeader({ initialUser }: { initialUser?: UserMenuUser | null 
 
         {/* Полный поиск. На главной не размонтируем, а схлопываем по высоте —
             так шапка «съезжает» плавно вместе с компактным пиллом. */}
-        {(isHome || isSearchPage) && (
+        {(isHome || isSearchPage || isGuide) && (
           <div className={`${styles.searchWrap} ${collapsed ? styles.searchWrapCollapsed : ''}`} aria-hidden={collapsed}>
           <div className={`shell ${styles.searchRow}`} ref={isHome ? searchRef : null}>
             {isSearchPage ? (
@@ -310,6 +313,9 @@ export function SiteHeader({ initialUser }: { initialUser?: UserMenuUser | null 
             ) : (
               <>
                 <SearchBar
+                  key={isGuide ? pathname : 'home'}
+                  guide={isGuide}
+                  initialValues={isGuide ? { toCountry: guideCountries[pathname] } : undefined}
                   tab={activeTab}
                   onTabChange={setActiveTab}
                   onSearch={handleSearch}

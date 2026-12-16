@@ -401,3 +401,27 @@
     font-size: 0.82rem;
   }
 }
+
+/* The guide search lives in the fixed site header, including at tablet widths. */
+.guideCalendar {
+  position: fixed;
+  inset: calc(var(--guide-header) + 4px) 0 auto;
+  margin-inline: auto;
+  width: min(700px, 94vw);
+  min-width: 0;
+  max-height: calc(100dvh - var(--guide-header) - 16px);
+  overflow: auto;
+}
+
+@media (max-width: 860px) {
+  .guideTours {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, auto);
+    border-radius: 24px;
+  }
+  .guideTours .segFrom { display: grid; grid-column: 1; }
+  .guideTours .segWhere { grid-column: 3 / -1; }
+  .guideTours .divFrom { display: block; grid-column: 2; }
+  .guideTours .divWhere { display: none; }
+  .guideTours .segWhen { grid-column: 1 / 4; }
+  .guideTours .segWhere [class*="dropdown"] { left: auto; right: 0; max-width: 86vw; }
+}

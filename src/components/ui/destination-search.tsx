@@ -72,14 +72,14 @@ export function DestinationSearch({ value, onChange, onSelect }: Props) {
                 <button
                   key={`${d.toCountry}-${d.toCity}`}
                   type="button"
-                  className={`${styles.option} ${value?.toCity === d.toCity ? styles.optionActive : ''}`}
+                  className={`${styles.option} ${value?.toCountry === d.toCountry && value.toCity === d.toCity ? styles.optionActive : ''}`}
                   onClick={e => {
                     e.stopPropagation();
                     handleSelect(d);
                   }}
                 >
                   <span className={styles.optionCity}>{d.labelShort}</span>
-                  <span className={styles.optionCountry}>{d.label.split(', ')[1]}</span>
+                  <span className={styles.optionCountry}>{d.toCity ? d.label.split(', ')[1] : 'Вся страна'}</span>
                 </button>
               ))}
             </div>
