@@ -59,6 +59,7 @@ export default async function HomePage() {
     <main className={styles.page}>
       <section className={styles.categorySection}>
         <div className="shell">
+          <h1 className={styles.homeTitle}>Поиск туров и отелей</h1>
           <div className={styles.categoryRail}>
             {searchTags.map((item) => (
               <Link className={styles.categoryChip} href={item.href} key={item.id}>
