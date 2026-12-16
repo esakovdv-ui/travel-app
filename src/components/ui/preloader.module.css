@@ -8,10 +8,65 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: opacity 0.5s ease;
+  transition: opacity 0.5s ease, background-color 0.3s ease;
 }
 
 .overlayHidden {
   opacity: 0;
   pointer-events: none;
+}
+
+.overlay:has(.orbit) {
+  background: rgba(20, 20, 43, 0.67);
+}
+
+.status {
+  position: absolute;
+  width: min(240px, 94vw);
+  aspect-ratio: 1;
+  pointer-events: none;
+}
+.orbit {
+  display: block;
+  width: 100%;
+}
+.caption {
+  fill: white;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.035em;
+  text-shadow: 0 1px 5px rgb(0 0 0 / 42%);
+  transform-origin: 120px 120px;
+}
+.dot {
+  transform-origin: 120px 120px;
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .caption { animation: arrive 6s linear both; }
+  .caption:not(.last) { animation: arrive 6s linear both, leave 200ms ease-out 5.8s forwards; }
+  .dot { animation: sweep 6s linear infinite; }
+}
+@keyframes arrive {
+  0% { opacity: 0; transform: rotate(-26deg); }
+  6% { opacity: 1; transform: rotate(-7deg); }
+  96% { opacity: 1; transform: rotate(7deg); }
+  100% { opacity: 1; transform: rotate(7deg); }
+}
+@keyframes leave {
+  to { opacity: 0; transform: rotate(20deg); }
+}
+@keyframes sweep {
+  0% { opacity: 0; transform: rotate(-90deg); }
+  8%, 92% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(90deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .overlay { transition: none; }
 }

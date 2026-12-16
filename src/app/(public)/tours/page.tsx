@@ -100,7 +100,7 @@ function ToursPageInner() {
 
   return (
     <div className={styles.page}>
-      <Preloader show={loading} />
+      <Preloader searchKey={searchParams.toString()} show={loading} />
 
       {searchParams.get('fromHotels') === '1' && (
         <p className={styles.searchNotice} role="status">
