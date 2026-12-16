@@ -103,6 +103,9 @@ export function GuidePage({ kind, slug }: { kind: Kind; slug: string }) {
       <SelectTrip>Подобрать поездку</SelectTrip>
       {row && resort && <Offers key={row.id} row={row.id} label={resort.name + ' · туры из Москвы на двоих'} />}
     </section>
+    {(slug === 'egypt' || slug === 'with-children') && (
+      <Link className={s.action} href="/research/egypt">Хургада или Шарм-эль-Шейх? Сравнить цены для семьи</Link>
+    )}
     <section id="related"><h2>Другие направления и подборки</h2><GuideLinks items={guides.filter(x => x.slug !== slug)} /></section>
     <section id="tips"><h2>Что учесть перед поездкой</h2>
       {g.faq.map(f => <details key={f.q}><summary>{f.q}</summary><p>{f.a}</p></details>)}

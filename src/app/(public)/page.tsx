@@ -78,6 +78,7 @@ export default async function HomePage() {
       <section className="shell">
         <h2><Link href="/destinations">Направления</Link> и <Link href="/collections">подборки</Link></h2>
         <GuideLinks />
+        <Link href="/research">Исследования цен на туры</Link>
       </section>
     </main>
   );
