@@ -113,6 +113,7 @@
   align-items: flex-start;
 }
 .label {
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -125,7 +126,7 @@
   -webkit-backdrop-filter: blur(6px);
 }
 .labelInstant {
-  background: rgba(20, 160, 90, 0.85);
+  background: #087848;
   color: #fff;
 }
 .labelCheap {
@@ -290,4 +291,20 @@
 .bookBtn:hover {
   background: var(--c-red-hover);
   transform: scale(1.03);
+}
+
+@media (max-width: 640px) {
+  .cardRow .imageTop {
+    inset: 8px;
+    flex-direction: column;
+  }
+  .cardRow .label {
+    padding: 4px 6px;
+    gap: 3px;
+  }
+  .cardRow .stars {
+    padding: 2px 6px;
+    border-radius: var(--radius-pill);
+    background: rgb(0 0 0 / 58%);
+  }
 }

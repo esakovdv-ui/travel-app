@@ -89,6 +89,8 @@
   box-shadow: var(--shadow-md);
 }
 
+.segWhere.segActive:hover { background: var(--c-surface); }
+
 .segWho {
   display: flex;
   align-items: center;

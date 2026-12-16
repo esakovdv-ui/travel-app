@@ -36,9 +36,9 @@ function readRecent(): Choice[] {
 }
 
 export function DestinationSearch({ value, onChange, onSelect }: Props) {
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(value?.label ?? '');
   const [recent, setRecent] = useState<Choice[]>([]);
-  const [remote, setRemote] = useState<{ q: string; hotels: Choice[]; partial?: boolean; error?: boolean }>();
+  const [remote, setRemote] = useState<{ q: string; hotels: Choice[]; partial?: boolean; retry?: boolean; error?: boolean }>();
   const [active, setActive] = useState(-1);
   const [limit, setLimit] = useState(8);
   const input = useRef<HTMLInputElement>(null);
@@ -48,27 +48,38 @@ export function DestinationSearch({ value, onChange, onSelect }: Props) {
   const local = useMemo(() => places(q), [q]);
   useEffect(() => {
     setRecent(readRecent());
-    input.current?.focus();
+    const field = input.current;
+    if (field) {
+      field.focus();
+      field.setSelectionRange(field.value.length, field.value.length);
+    }
   }, []);
   useEffect(() => {
     if (q && q.length < 3) return;
     const controller = new AbortController();
-    const timer = setTimeout(
-      async () => {
-        try {
-          const response = await fetch('/api/destinations?q=' + encodeURIComponent(q), {
-            signal: controller.signal,
-          });
-          if (!response.ok) throw new Error();
-          const data = await response.json();
-          if (!controller.signal.aborted) setRemote({ ...data, q });
-        } catch {
-          if (!controller.signal.aborted) setRemote({ q, hotels: [], error: true });
-        }
-      },
-      q ? 220 : 0,
-    );
+    let timer: ReturnType<typeof setTimeout>;
+    async function lookup(attempt: number) {
+      const timeout = setTimeout(() => controller.abort(), 8000);
+      try {
+        const response = await fetch('/api/destinations?q=' + encodeURIComponent(q), {
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error();
+        const data = await response.json();
+        if (controller.signal.aborted) return;
+        const retry = data.partial && q.length >= 3 && attempt < 2;
+        setRemote({ ...data, q, retry });
+        if (retry) timer = setTimeout(() => lookup(attempt + 1), 3200);
+      } catch {
+        if (!disposed) setRemote({ q, hotels: [], error: true });
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
+    let disposed = false;
+    timer = setTimeout(() => lookup(0), q ? 220 : 0);
     return () => {
+      disposed = true;
       clearTimeout(timer);
       controller.abort();
     };
@@ -83,6 +94,7 @@ export function DestinationSearch({ value, onChange, onSelect }: Props) {
     : [...recent, ...popular.filter((x) => !recent.some((r) => keyFor(r) === keyFor(x)))];
   const visible = suggestions.slice(0, limit);
   const selected = visible[active];
+  const loading = (waiting && !visible.length) || result?.retry;
   function choose(d: Choice) {
     try {
       localStorage.setItem(
@@ -107,7 +119,7 @@ export function DestinationSearch({ value, onChange, onSelect }: Props) {
         className={styles.input}
         autoComplete="off"
         maxLength={80}
-        placeholder={value?.label ?? 'Страна, курорт, город или отель'}
+        placeholder="Страна, курорт, город или отель"
         role="combobox"
         aria-label="Куда"
         aria-expanded="true"
@@ -120,7 +132,7 @@ export function DestinationSearch({ value, onChange, onSelect }: Props) {
           if (e.nativeEvent.isComposing) return;
           if (e.key === 'Enter') {
             e.preventDefault();
-            const item = selected ?? (q ? visible[0] : undefined);
+            const item = selected ?? value ?? (q ? visible[0] : undefined);
             if (item) choose(item);
           }
           if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -186,18 +198,28 @@ export function DestinationSearch({ value, onChange, onSelect }: Props) {
           </button>
         )}
         <div role="status">
-          {waiting ? (
-            <p className={styles.empty}>Ищем отели…</p>
-          ) : q && result?.error ? (
+          {loading ? (
+            <div className={styles.flight}>
+              <span className={styles.srOnly}>Ищем отели</span>
+              <svg width="168" height="46" viewBox="0 0 168 46" aria-hidden="true">
+                <path d="M12 34 Q84 -8 156 34" stroke="currentColor" strokeDasharray="2 5"
+                  strokeWidth="1.5" strokeLinecap="round" fill="none" opacity=".42" />
+                <circle cx="12" cy="34" r="3" fill="currentColor" />
+                <circle cx="156" cy="34" r="4" fill="none" stroke="var(--c-red)" strokeWidth="2" />
+                <g className={styles.plane}>
+                  <path fill="var(--c-red)" stroke="var(--c-surface)" strokeWidth="1.5" strokeLinejoin="round"
+                    d="M-11 -5 L-8 -5 -5 -2 -2 -2 -5 -11 -1 -11 5 -2 10 -2 Q15 0 10 2 L5 2 -1 11 -5 11 -2 2 -5 2 -8 5 -11 5 -9 0Z" />
+                </g>
+              </svg>
+            </div>
+          ) : visible.length > 0 ? null : q && result?.error ? (
             <p className={styles.empty}>Поиск отелей временно недоступен</p>
           ) : q && result?.partial ? (
-            <p className={styles.empty}>Каталог отелей обновляется. Показаны доступные варианты.</p>
+            <p className={styles.empty}>Пока не нашли этот отель. Попробуйте позже или укажите город.</p>
           ) : (
-            !visible.length && (
-              <p className={styles.empty}>
-                Не нашли совпадений. Попробуйте часть названия или укажите город.
-              </p>
-            )
+            <p className={styles.empty}>
+              Не нашли совпадений. Попробуйте часть названия или укажите город.
+            </p>
           )}
         </div>
       </div>
