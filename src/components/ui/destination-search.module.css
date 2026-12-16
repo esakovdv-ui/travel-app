@@ -126,23 +126,25 @@
 }
 
 .orbit {
-  display: grid;
-  place-items: center;
-  height: 104px;
-  color: var(--c-blue);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px;
+  height: 44px;
+  color: var(--c-text-muted);
+  font-size: 14px;
+  font-weight: 500;
   pointer-events: none;
 }
 
-.srOnly {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
+.orbit canvas {
+  width: 72px;
+  height: auto;
+  flex: none;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .orbit canvas {
+  .orbit {
     animation: revealPlanet 150ms ease-out 160ms backwards;
   }
 }

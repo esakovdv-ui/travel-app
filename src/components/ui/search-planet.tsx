@@ -80,5 +80,5 @@ export function SearchPlanet() {
       motion.removeEventListener('change', reset);
     };
   }, []);
-  return <canvas aria-hidden="true" ref={ref} width={400} height={208} style={{ width: 200, height: 104 }} />;
+  return <canvas aria-hidden="true" ref={ref} width={400} height={208} />;
 }

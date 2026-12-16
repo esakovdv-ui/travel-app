@@ -201,8 +201,8 @@ export function DestinationSearch({ value, onChange, onSelect }: Props) {
         <div role="status">
           {loading ? (
             <div className={styles.orbit}>
-              <span className={styles.srOnly}>Ищем отели</span>
               <SearchPlanet />
+              <span>{hotels.length ? 'Ищем ещё отели…' : 'Ищем отели…'}</span>
             </div>
           ) : visible.length > 0 ? null : q && result?.error ? (
             <p className={styles.empty}>Поиск отелей временно недоступен</p>
