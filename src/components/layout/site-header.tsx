@@ -21,8 +21,6 @@ const NAV_LINKS = [
   { href: '/research', label: 'Исследования' },
 ];
 
-const SEARCH_PILLS = ['Популярно: Турция', 'На новогодние', 'С детьми', 'До 7 дней'];
-
 const HEADER_TABS = [
   { id: 'stays'       as SearchTab, label: 'Отели', hint: 'Без перелёта',        icon: <BuildingsIcon weight="light" size={16} /> },
   { id: 'experiences' as SearchTab, label: 'Туры',  hint: 'Проживание + перелёт', icon: <AirplaneTakeoffIcon weight="light" size={16} /> },
@@ -315,22 +313,16 @@ export function SiteHeader({ initialUser }: { initialUser?: UserMenuUser | null 
                 />
               </Suspense>
             ) : (
-              <>
-                <SearchBar
-                  key={isGuide ? pathname : 'home'}
-                  guide={isGuide}
-                  initialValues={isGuide ? { toCountry: guideCountries[pathname] } : undefined}
-                  tab={activeTab}
-                  onTabChange={setActiveTab}
-                  onSearch={handleSearch}
-                  onValuesChange={setPillSnap}
-                />
-                {isHome && (
-                  <div className={styles.searchPills}>
-                    {SEARCH_PILLS.map(p => <span key={p} className={styles.searchPill}>{p}</span>)}
-                  </div>
-                )}
-              </>
+              <SearchBar
+                key={isGuide ? pathname : 'home'}
+                showShortcuts={isHome}
+                guide={isGuide}
+                initialValues={isGuide ? { toCountry: guideCountries[pathname] } : undefined}
+                tab={activeTab}
+                onTabChange={setActiveTab}
+                onSearch={handleSearch}
+                onValuesChange={setPillSnap}
+              />
             )}
           </div>
           </div>

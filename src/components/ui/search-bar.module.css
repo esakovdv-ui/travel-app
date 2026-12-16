@@ -427,3 +427,26 @@
   .guideTours .segWhen { grid-column: 1 / 4; }
   .guideTours .segWhere [class*="dropdown"] { left: auto; right: 0; max-width: 86vw; }
 }
+
+.searchPills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 12px;
+}
+
+.searchPill {
+  border: none;
+  font: inherit;
+  padding: 6px 13px;
+  border-radius: 999px;
+  background: rgba(20, 20, 43, 0.05);
+  color: var(--c-text-muted);
+  font-size: 0.78rem;
+  cursor: pointer;
+  transition: background var(--transition);
+}
+
+.searchPill:hover {
+  background: rgba(20, 20, 43, 0.09);
+}
