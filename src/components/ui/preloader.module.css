@@ -36,10 +36,6 @@
   font-weight: 600;
   letter-spacing: 0.035em;
   text-shadow: 0 1px 5px rgb(0 0 0 / 42%);
-  transform-origin: 120px 120px;
-}
-.dot {
-  transform-origin: 120px 120px;
 }
 .srOnly {
   position: absolute;
@@ -49,23 +45,14 @@
   clip-path: inset(50%);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .caption { animation: arrive 6s linear both; }
-  .caption:not(.last) { animation: arrive 6s linear both, leave 200ms ease-out 5.8s forwards; }
-  .dot { animation: sweep 6s linear infinite; }
+  /* One full turn between successive search messages. */
+  .orbit {
+    transform-origin: center;
+    animation: orbitTurn 6s linear infinite;
+  }
 }
-@keyframes arrive {
-  0% { opacity: 0; transform: rotate(-26deg); }
-  6% { opacity: 1; transform: rotate(-7deg); }
-  96% { opacity: 1; transform: rotate(7deg); }
-  100% { opacity: 1; transform: rotate(7deg); }
-}
-@keyframes leave {
-  to { opacity: 0; transform: rotate(20deg); }
-}
-@keyframes sweep {
-  0% { opacity: 0; transform: rotate(-90deg); }
-  8%, 92% { opacity: 1; }
-  100% { opacity: 0; transform: rotate(90deg); }
+@keyframes orbitTurn {
+  to { transform: rotate(360deg); }
 }
 @media (prefers-reduced-motion: reduce) {
   .overlay { transition: none; }

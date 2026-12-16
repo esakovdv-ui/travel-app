@@ -4,8 +4,6 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { drawPlanetFrame } from './draw-planet';
 import styles from './preloader.module.css';
 
-const finalMessage = 'Поиск продолжается';
-
 function WaitingOrbit() {
   const arc = useId();
   const [message, setMessage] = useState('');
@@ -13,7 +11,7 @@ function WaitingOrbit() {
     const timers = [
       setTimeout(() => setMessage('Ещё немного…'), 30_000),
       setTimeout(() => setMessage('Собираем варианты'), 36_000),
-      setTimeout(() => setMessage(finalMessage), 42_000),
+      setTimeout(() => setMessage('Поиск продолжается'), 42_000),
     ];
     return () => timers.forEach(clearTimeout);
   }, []);
@@ -27,10 +25,8 @@ function WaitingOrbit() {
           </defs>
           <path d="M 33 120 A 87 87 0 0 0 207 120" stroke="white" opacity=".54"
             strokeWidth="2" strokeDasharray="0.5 8" strokeLinecap="round" fill="none" />
-          <g className={styles.dot}>
-            <circle cx="120" cy="207" r="4" fill="#ffce28" />
-          </g>
-          <text key={message} className={message === finalMessage ? styles.caption + ' ' + styles.last : styles.caption} textAnchor="middle">
+          <circle cx="120" cy="207" r="4" fill="#ffce28" />
+          <text className={styles.caption} textAnchor="middle">
             <textPath href={`#${arc}`} startOffset="50%">{message}</textPath>
           </text>
         </svg>
