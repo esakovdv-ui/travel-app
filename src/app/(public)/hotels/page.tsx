@@ -127,7 +127,7 @@ function HotelsPageInner() {
 
   return (
     <div className={styles.page}>
-      <Preloader show={loading} />
+      <Preloader searchKey={searchParams.toString()} show={loading} />
 
       {error && <div className={styles.error}>{error}</div>}
 

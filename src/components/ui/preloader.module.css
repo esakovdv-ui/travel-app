@@ -8,10 +8,52 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: opacity 0.5s ease;
+  transition: opacity 0.5s ease, background-color 0.3s ease;
 }
 
 .overlayHidden {
   opacity: 0;
   pointer-events: none;
+}
+
+.overlay:has(.orbit) {
+  background: rgba(20, 20, 43, 0.67);
+}
+
+.status {
+  position: absolute;
+  width: min(240px, 94vw);
+  aspect-ratio: 1;
+  pointer-events: none;
+}
+.orbit {
+  display: block;
+  width: 100%;
+}
+.caption {
+  fill: white;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.035em;
+  text-shadow: 0 1px 5px rgb(0 0 0 / 42%);
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* One full turn between successive search messages. */
+  .orbit {
+    transform-origin: center;
+    animation: orbitTurn 6s linear infinite;
+  }
+}
+@keyframes orbitTurn {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .overlay { transition: none; }
 }

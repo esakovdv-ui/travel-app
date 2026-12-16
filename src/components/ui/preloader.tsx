@@ -1,10 +1,42 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { drawPlanetFrame } from './draw-planet';
 import styles from './preloader.module.css';
 
-export function Preloader({ show }: { show?: boolean } = {}) {
+function WaitingOrbit() {
+  const arc = useId();
+  const [message, setMessage] = useState('');
+  useEffect(() => {
+    const timers = [
+      setTimeout(() => setMessage('Ещё немного…'), 30_000),
+      setTimeout(() => setMessage('Собираем варианты'), 36_000),
+      setTimeout(() => setMessage('Поиск продолжается'), 42_000),
+    ];
+    return () => timers.forEach(clearTimeout);
+  }, []);
+
+  return (
+    <div role="status" className={styles.status}>
+      {message && (
+        <svg className={styles.orbit} viewBox="0 0 240 240" aria-hidden="true">
+          <defs>
+            <path id={arc} d="M 33 120 A 87 87 0 0 1 207 120" />
+          </defs>
+          <path d="M 33 120 A 87 87 0 0 0 207 120" stroke="white" opacity=".54"
+            strokeWidth="2" strokeDasharray="0.5 8" strokeLinecap="round" fill="none" />
+          <circle cx="120" cy="207" r="4" fill="#ffce28" />
+          <text className={styles.caption} textAnchor="middle">
+            <textPath href={`#${arc}`} startOffset="50%">{message}</textPath>
+          </text>
+        </svg>
+      )}
+      <span className={styles.srOnly}>{message}</span>
+    </div>
+  );
+}
+
+export function Preloader({ show, searchKey }: { show?: boolean; searchKey?: string } = {}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [hidden, setHidden] = useState(false);
   const [mounted, setMounted] = useState(true);
@@ -19,7 +51,8 @@ export function Preloader({ show }: { show?: boolean } = {}) {
     if (show === true) {
       setMounted(true);
       // небольшая задержка чтобы mounted=true успел применится до сброса hidden
-      requestAnimationFrame(() => setHidden(false));
+      const id = requestAnimationFrame(() => setHidden(false));
+      return () => cancelAnimationFrame(id);
     }
   }, [show]);
 
@@ -29,17 +62,22 @@ export function Preloader({ show }: { show?: boolean } = {}) {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    let t = 0;
+    const motion = matchMedia('(prefers-reduced-motion: reduce)');
+    const start = performance.now();
     let raf: number;
 
-    function frame() {
+    function frame(time: number) {
       ctx!.clearRect(0, 0, 200, 160);
-      drawPlanetFrame(ctx!, t);
-      t += 0.028;
-      raf = requestAnimationFrame(frame);
+      drawPlanetFrame(ctx!, motion.matches ? 0 : (time - start) * 0.00168);
+      if (!motion.matches) raf = requestAnimationFrame(frame);
     }
 
-    frame();
+    const reset = () => {
+      cancelAnimationFrame(raf);
+      frame(performance.now());
+    };
+    motion.addEventListener('change', reset);
+    reset();
 
     // Авто-скрытие только в неуправляемом режиме (show не передан)
     const hideTimer   = show === undefined ? setTimeout(() => setHidden(true),   1600) : undefined;
@@ -47,6 +85,7 @@ export function Preloader({ show }: { show?: boolean } = {}) {
 
     return () => {
       cancelAnimationFrame(raf);
+      motion.removeEventListener('change', reset);
       if (hideTimer)    clearTimeout(hideTimer);
       if (unmountTimer) clearTimeout(unmountTimer);
     };
@@ -56,7 +95,8 @@ export function Preloader({ show }: { show?: boolean } = {}) {
 
   return (
     <div className={`${styles.overlay} ${hidden ? styles.overlayHidden : ''}`}>
-      <canvas ref={canvasRef} width={200} height={160} />
+      {show && <WaitingOrbit key={searchKey} />}
+      <canvas aria-hidden="true" ref={canvasRef} width={200} height={160} />
     </div>
   );
 }
