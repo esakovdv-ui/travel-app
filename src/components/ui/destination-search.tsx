@@ -2,6 +2,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { GlobeIcon, BuildingsIcon, MapPinIcon, BedIcon, UmbrellaIcon } from '@/components/icons';
 import { keyFor, places, popular, type Choice } from '@/lib/kuda';
+import { SearchPlanet } from './search-planet';
 import styles from './destination-search.module.css';
 
 interface Props {
@@ -199,18 +200,9 @@ export function DestinationSearch({ value, onChange, onSelect }: Props) {
         )}
         <div role="status">
           {loading ? (
-            <div className={styles.flight}>
+            <div className={styles.orbit}>
               <span className={styles.srOnly}>Ищем отели</span>
-              <svg width="168" height="46" viewBox="0 0 168 46" aria-hidden="true">
-                <path d="M12 34 Q84 -8 156 34" stroke="currentColor" strokeDasharray="2 5"
-                  strokeWidth="1.5" strokeLinecap="round" fill="none" opacity=".42" />
-                <circle cx="12" cy="34" r="3" fill="currentColor" />
-                <circle cx="156" cy="34" r="4" fill="none" stroke="var(--c-red)" strokeWidth="2" />
-                <g className={styles.plane}>
-                  <path fill="var(--c-red)" stroke="var(--c-surface)" strokeWidth="1.5" strokeLinejoin="round"
-                    d="M-11 -5 L-8 -5 -5 -2 -2 -2 -5 -11 -1 -11 5 -2 10 -2 Q15 0 10 2 L5 2 -1 11 -5 11 -2 2 -5 2 -8 5 -11 5 -9 0Z" />
-                </g>
-              </svg>
+              <SearchPlanet />
             </div>
           ) : visible.length > 0 ? null : q && result?.error ? (
             <p className={styles.empty}>Поиск отелей временно недоступен</p>
