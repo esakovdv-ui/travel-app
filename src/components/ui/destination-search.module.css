@@ -125,48 +125,31 @@
   margin: 0;
 }
 
-.flight {
-  display: grid;
-  place-items: center;
-  height: 64px;
-  color: var(--c-blue);
+.orbit {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px;
+  height: 44px;
+  color: var(--c-text-muted);
+  font-size: 14px;
+  font-weight: 500;
   pointer-events: none;
 }
 
-.srOnly {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-
-.plane {
-  transform: translate(84px, 13px);
+.orbit canvas {
+  width: 72px;
+  height: auto;
+  flex: none;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .flight svg {
-    animation: revealFlight 150ms ease-out 160ms backwards;
-  }
-  .plane {
-    animation: followRoute 1.65s linear 160ms infinite backwards;
+  .orbit {
+    animation: revealPlanet 150ms ease-out 160ms backwards;
   }
 }
 
-@keyframes revealFlight {
+@keyframes revealPlanet {
   from { opacity: 0; }
   to { opacity: 1; }
-}
-
-@keyframes followRoute {
-  0% { transform: translate(12px, 34px) rotate(-30deg); opacity: 0; }
-  12.5% { transform: translate(30px, 25px) rotate(-24deg); opacity: 1; }
-  25% { transform: translate(48px, 18px) rotate(-16deg); }
-  37.5% { transform: translate(66px, 14px) rotate(-8deg); }
-  50% { transform: translate(84px, 13px) rotate(0deg); }
-  62.5% { transform: translate(102px, 14px) rotate(8deg); }
-  75% { transform: translate(120px, 18px) rotate(16deg); }
-  87.5% { transform: translate(138px, 25px) rotate(24deg); opacity: 1; }
-  100% { transform: translate(156px, 34px) rotate(30deg); opacity: 0; }
 }
