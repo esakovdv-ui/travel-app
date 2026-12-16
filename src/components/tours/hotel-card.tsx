@@ -121,8 +121,11 @@ export function HotelCard({
         <div className={styles.imageTop}>
           <div className={styles.labels}>
             {instant && (
-              <span className={`${styles.label} ${styles.labelInstant}`}>
-                ⚡ Моментально
+              <span className={`${styles.label} ${styles.labelInstant}`} title="Моментальное подтверждение" aria-label="Моментальное подтверждение">
+                <svg width="12" height="14" viewBox="0 0 12 14" fill="currentColor" aria-hidden="true">
+                  <path d="M7.5 0 1 8h4l-.5 6L11 5.5H7z" />
+                </svg>
+                Моментально
               </span>
             )}
             {cheap && (
