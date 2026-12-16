@@ -40,6 +40,8 @@ function SearchBarFromURL({
   const searchParams = useSearchParams();
   const kidsAges = searchParams.get('kidsAges');
   const initialValues = {
+    hotelId: searchParams.get('hotelId') || undefined,
+    label: searchParams.get('hotelName') || undefined,
     toCountry:     searchParams.get('toCountry')     ?? undefined,
     toCity:        searchParams.get('toCity')        ?? undefined,
     startDateFrom: searchParams.get('startDateFrom') ?? undefined,
@@ -149,6 +151,7 @@ export function SiteHeader({ initialUser }: { initialUser?: UserMenuUser | null 
       endDateTill:   v.endDateTill,
       adults:        String(v.adults),
       fromCity:      v.fromCity,
+      ...(v.hotelId && { hotelId:v.hotelId, hotelName:v.label ?? '' }),
       ...(v.toCity  && { toCity: v.toCity }),
       ...(v.kids > 0 && { kids: String(v.kids), kidsAges: v.kidsAges.join(',') }),
     });

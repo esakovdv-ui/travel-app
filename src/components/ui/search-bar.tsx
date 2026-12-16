@@ -6,7 +6,7 @@ import {
 } from '@/components/icons';
 import { DateRangePicker, DateRangeValue } from './date-range-picker';
 import { DestinationSearch } from './destination-search';
-import { DestinationOption, DESTINATION_OPTIONS } from '@/lib/destinations';
+import { restore, type Choice } from '@/lib/kuda';
 import styles from './search-bar.module.css';
 
 export type SearchTab = 'stays' | 'experiences';
@@ -14,6 +14,8 @@ export type SearchTab = 'stays' | 'experiences';
 export interface SearchBarValues {
   toCountry: string;
   toCity?: string;
+  hotelId?: string;
+  label?: string;
   startDateFrom: string;
   startDateTill: string;
   endDateFrom: string;
@@ -111,12 +113,7 @@ export function SearchBar({
     onTabChange?.(t);
   }
 
-  const initDest = DESTINATION_OPTIONS.find(
-    d => d.toCountry === initialValues?.toCountry &&
-      (!initialValues?.toCity || d.toCity === initialValues?.toCity)
-  ) ?? null;
-
-  const [destination, setDestination] = useState<DestinationOption | null>(initDest);
+  const [destination, setDestination] = useState<Choice | null>(() => restore(initialValues));
   const [fromCity, setFromCity] = useState(initialValues?.fromCity ?? 'Moscow');
   const [dateRange, setDateRange] = useState<DateRangeValue>({
     start: initialValues?.startDateFrom ? ltToISO(initialValues.startDateFrom) : null,
@@ -133,7 +130,7 @@ export function SearchBar({
     function selectPlace(event: Event) {
       const { country, city } = (event as CustomEvent<GuideSelection>).detail;
       if (country) {
-        const place = DESTINATION_OPTIONS.find(d => d.toCountry === country && d.toCity === city);
+        const place = restore({ toCountry: country, toCity: city });
         if (!place) return;
         setDestination(place);
       }
@@ -195,11 +192,13 @@ export function SearchBar({
 
   function handleSubmit(e: React.SyntheticEvent) {
     e.preventDefault();
-    if (guide && !destination) { setActiveField('where'); return; }
+    if (!destination) { setActiveField('where'); return; }
     if (!dateRange.start || !dateRange.end) { setActiveField('when'); return; }
     onSearch({
-      toCountry:     destination?.toCountry ?? 'TR',
-      toCity:        destination?.toCity,
+      toCountry:     destination.toCountry,
+      hotelId: destination.hotelId,
+      label: destination.label,
+      toCity:        destination.toCity,
       startDateFrom: isoToLT(dateRange.start, dateRange.flex, -1),
       startDateTill: isoToLT(dateRange.start, dateRange.flex,  1),
       endDateFrom:   isoToLT(dateRange.end,   dateRange.flex, -1),
@@ -266,7 +265,14 @@ export function SearchBar({
           <div
             className={`${styles.seg} ${styles.segWhere} ${activeField === 'where' ? styles.segActive : ''}`}
             onClick={() => setActiveField('where')}
-            role="button" tabIndex={0}
+            onKeyDown={e => {
+              if (e.key === 'Escape') setActiveField(null);
+              if (e.target === e.currentTarget && ['Enter',' '].includes(e.key)) {
+                e.preventDefault();
+                setActiveField('where');
+              }
+            }}
+            role={activeField === 'where' ? undefined : 'button'} tabIndex={activeField === 'where' ? undefined : 0}
           >
             <span className={styles.segRow}>
               <MapPinIcon weight="regular" size={14} />
@@ -280,7 +286,7 @@ export function SearchBar({
               />
             ) : (
               <span className={`${styles.segValue} ${!destination ? styles.segPlaceholder : ''}`}>
-                {destination?.label ?? 'Выберите направление'}
+                {destination?.label ?? 'Страна, курорт, город или отель'}
               </span>
             )}
           </div>

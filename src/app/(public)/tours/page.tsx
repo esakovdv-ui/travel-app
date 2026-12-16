@@ -47,6 +47,7 @@ function ToursPageInner() {
     const startDateFrom = searchParams.get('startDateFrom') ?? searchParams.get('startDate');
     if (!startDateFrom) return;
 
+    const controller = new AbortController();
     setLoading(true);
     setError(null);
     setHotels([]);
@@ -67,6 +68,7 @@ function ToursPageInner() {
       searchType:    'package',
       ...(searchParams.get('endDateFrom') ? { endDateFrom: searchParams.get('endDateFrom')! } : {}),
       ...(searchParams.get('endDateTill') ? { endDateTill: searchParams.get('endDateTill')! } : {}),
+      ...(searchParams.get('hotelId') ? { hotelId: searchParams.get('hotelId')! } : {}),
       ...(searchParams.get('toCity') ? { toCity: searchParams.get('toCity')! } : {}),
       ...(Number(searchParams.get('kids') ?? 0) > 0 ? {
         kids:     searchParams.get('kids')!,
@@ -74,7 +76,6 @@ function ToursPageInner() {
       } : {}),
     });
 
-    const controller = new AbortController();
     fetch(`/api/search?${params}`, { signal: controller.signal })
       .then(r => r.json())
       .then(data => {
@@ -166,7 +167,9 @@ function ToursPageInner() {
       {!loading && !error && hotels.length === 0 && (
         <div className={styles.empty}>
           {searched
-            ? 'По вашему запросу ничего не найдено — попробуйте другую дату или страну'
+            ? searchParams.get('hotelId')
+              ? 'Для этого отеля предложений не найдено. Измените даты или выберите другое направление.'
+              : 'По вашему запросу ничего не найдено — попробуйте другую дату или страну'
             : 'Выберите направление и даты, затем нажмите «Поиск»'}
         </div>
       )}

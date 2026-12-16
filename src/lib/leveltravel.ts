@@ -9,6 +9,7 @@ export interface SearchParams {
   fromCity?: string;
   toCountry: string;
   toCity?: string;
+  hotelId?: string;
   adults: number;
   // Вариант А: конкретная дата + ночи
   startDate?: string;
@@ -52,7 +53,8 @@ export async function enqueueSearch(params: SearchParams) {
     search_type: searchType,
   };
 
-  if (params.toCity)    p.to_city   = params.toCity;
+  if (params.hotelId) p.hotel_ids = params.hotelId;
+  else if (params.toCity)    p.to_city   = params.toCity;
   if (params.stars)     p.stars     = params.stars;
   if (params.meal)      p.meal      = params.meal;
   if (params.priceMin)  p.price_min = String(params.priceMin);

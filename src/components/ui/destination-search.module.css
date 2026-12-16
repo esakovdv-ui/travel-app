@@ -8,38 +8,47 @@
   border: none;
   outline: none;
   background: transparent;
-  font-size: 15px;
+  font-size: 16px;
+  padding: 0 18px 0 0;
+  min-width: 0;
   color: var(--c-text);
   font-family: inherit;
 }
-.input::placeholder { color: var(--c-text-light); }
+.input::placeholder {
+  color: var(--c-text-light);
+}
 
 .clearBtn {
   position: absolute;
-  right: 0;
+  right: -12px;
+  width: 42px;
+  height: 42px;
   top: 50%;
   transform: translateY(-50%);
   background: none;
   border: none;
   cursor: pointer;
-  color: var(--c-text-light);
-  font-size: 18px;
+  color: var(--c-text-muted);
+  font-size: 21px;
   line-height: 1;
   padding: 0 4px;
 }
-.clearBtn:hover { color: var(--c-text); }
+.clearBtn:hover {
+  color: var(--c-text);
+}
 
 .dropdown {
   position: absolute;
   top: calc(100% + 12px);
   left: -16px;
-  width: 280px;
+  width: min(390px, calc(100vw - 36px));
   background: var(--c-surface);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
   padding: 8px 0;
   z-index: 100;
-  max-height: 360px;
+  max-height: min(440px, 55dvh);
+  overscroll-behavior: contain;
   overflow-y: auto;
 }
 
@@ -53,35 +62,57 @@
   margin: 0;
 }
 
-.option {
+.option,
+.more {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  width: 100%;
+  gap: 12px;
   padding: 10px 16px;
-  background: none;
-  border: none;
-  cursor: pointer;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font: inherit;
   text-align: left;
-  transition: background var(--transition);
-}
-.option:hover { background: var(--c-blue-subtle); }
-
-.optionActive {
-  background: var(--c-red-subtle);
-}
-
-.optionCity {
-  font-size: 14px;
-  font-weight: 500;
   color: var(--c-text);
+  cursor: pointer;
 }
-
-.optionCountry {
+.option svg {
+  flex: none;
+  color: var(--c-text-muted);
+}
+.option span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.option strong {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.option small {
+  display: block;
+  margin-top: 3px;
   font-size: 13px;
-  color: var(--c-text-light);
+  color: var(--c-text-muted);
+  line-height: 1.35;
 }
-
+.option:hover,
+.option[aria-selected='true'],
+.more:hover {
+  background: var(--c-blue-subtle);
+}
+.more {
+  font-size: 14px;
+  justify-content: center;
+  font-weight: 600;
+}
+@media (max-width: 860px) {
+  .dropdown {
+    left: -10px;
+    width: calc(100% + 20px);
+  }
+}
 .empty {
   padding: 16px;
   text-align: center;

@@ -23,7 +23,12 @@ function str(value: string | null): string | undefined {
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
 
+  const hotelId = str(searchParams.get('hotelId'));
+  if (hotelId && !/^[1-9]\d{0,11}$/.test(hotelId)) {
+    return Response.json({ error: 'Invalid hotel' }, { status: 400 });
+  }
   const params = {
+    hotelId,
     fromCity:      str(searchParams.get('fromCity'))  ?? 'Moscow',
     toCountry:     str(searchParams.get('toCountry')) ?? '',
     toCity:        str(searchParams.get('toCity')),
@@ -82,6 +87,9 @@ export async function GET(request: Request) {
     // Шаг 3: получаем отели
     const hotels = await getHotels(request_id);
 
+    const matches = hotelId
+      ? hotels.hotels.filter((h: {hotel:{id:number}}) => String(h.hotel.id) === hotelId)
+      : hotels.hotels;
     return Response.json({
       success: true,
       request_id,
@@ -89,8 +97,8 @@ export async function GET(request: Request) {
       search_type,
       // false — часть операторов не успела ответить, выдача неполная
       complete,
-      hotels: hotels.hotels,
-      hotels_count: hotels.hotels_count,
+      hotels: matches,
+      hotels_count: hotelId ? matches.length : hotels.hotels_count,
       filters: hotels.filters,
     });
 
