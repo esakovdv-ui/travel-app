@@ -73,44 +73,44 @@ function hotelRow(d){
      lines[1]=lines[1].slice(0,-2)+'…'
    lines[1]+=' '+d.stars
  }
- const baseline=lines.length===1?1141:1165
+ const baseline=lines.length===1?1032:1054
  const last=lines.at(-1)
  const star=Math.min(width(last,44),618)+83
- return (lines.length===2?text(lines[0],54,1110,42,618,blue,head):'')+
+ return (lines.length===2?text(lines[0],54,1000,42,618,blue,head):'')+
   text(last,54,baseline,44,618,blue,head)+
   `<path transform="translate(${star} ${baseline-17}) scale(1.45)" fill="#e69a00" d="M0 -16L4 -5H16L6 2L10 14L0 7L-10 14L-6 2L-16 -5H-4Z"/>`+
-  text('Рейтинг '+d.rating.toLocaleString('ru-RU'),1024,1141,42,270,blue,'Manrope',true)
+  text('Рейтинг '+d.rating.toLocaleString('ru-RU'),1024,1032,42,270,blue,'Manrope',true)
 }
 async function compose(d,source){
  const label=d.city.replace(' (город)','')+', '+d.q.name
  const drop=d.changes?.filter(x=>x.pct>=5).sort((a,b)=>b.pct-a.pct)[0]
- const overlay=`<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1200">
+ const overlay=`<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080">
  <defs><linearGradient id="shade" x2="0" y2="1">
  <stop stop-color="#031638" stop-opacity="0"/><stop offset=".29" stop-color="#031638" stop-opacity=".02"/>
  <stop offset=".55" stop-color="#041638" stop-opacity=".42"/><stop offset="1" stop-color="#031638" stop-opacity=".98"/>
  </linearGradient></defs>
- <rect width="1080" height="380" fill="${blue}"/>
- ${text(label,54,98,57,970,'white',head)}
- ${text('от '+d.price.toLocaleString('ru-RU')+' ₽',48,240,113,970,'#ffcd25',head)}
- ${text('За 2 взрослых и ребёнка 7 лет',55,321,49,974,'white')}
- <rect y="540" width="1080" height="262" fill="url(#shade)"/>
- <g transform="translate(48 689) scale(1.05)"><circle cx="42" cy="44" r="28" fill="#F5C000"/>
+ <rect width="1080" height="330" fill="${blue}"/>
+ ${text(label,54,82,57,970,'white',head)}
+ ${text('от '+d.price.toLocaleString('ru-RU')+' ₽',48,213,113,970,'#ffcd25',head)}
+ ${text('За 2 взрослых и ребёнка 7 лет',55,292,49,974,'white')}
+ <rect y="454" width="1080" height="262" fill="url(#shade)"/>
+ <g transform="translate(48 603) scale(1.05)"><circle cx="42" cy="44" r="28" fill="#F5C000"/>
  <path transform="rotate(-18 48 50)" d="M48 30L66 60H30Z" fill="white"/>
  <rect transform="rotate(-9 44 32)" x="2" y="26" width="80" height="12" fill="#1B4FBF"/>
  <rect transform="rotate(16 42 56)" x="14" y="51" width="52" height="12" fill="${red}"/></g>
- ${text('Мои путешествия',148,747,34,430,'white',head)}
- ${text(dates(d.q),54,917,60,680,blue,head)}
- ${text('7 ночей',1024,917,50,235,red,head,true)}
- ${text('Перелёт из Москвы   ·   Всё включено',54,1000,49,978)}
- <rect x="55" y="1051" width="970" height="2" fill="#bbc0c9"/>
+ ${text('Мои путешествия',148,661,34,430,'white',head)}
+ ${text(dates(d.q),54,812,60,680,blue,head)}
+ ${text('7 ночей',1024,812,50,235,red,head,true)}
+ ${text('Перелёт из Москвы   ·   Всё включено',54,893,49,978)}
+ <rect x="55" y="944" width="970" height="2" fill="#bbc0c9"/>
  ${hotelRow(d)}
  </svg>`
- const photo=await sharp(source,{limitInputPixels:16000000}).resize(1080,422).png().toBuffer()
- const layers=[{input:photo,top:380,left:0},{input:Buffer.from(overlay)}]
+ const photo=await sharp(source,{limitInputPixels:16000000}).resize(1080,386).png().toBuffer()
+ const layers=[{input:photo,top:330,left:0},{input:Buffer.from(overlay)}]
  if(drop){
    const badge=`<svg xmlns="http://www.w3.org/2000/svg" width="430" height="82"><rect width="430" height="82" fill="#ffcd25"/>${text('–'+drop.pct+'% за '+drop.days+' дней',25,55,39,380,blue,head)}</svg>`
-   layers.push({input:Buffer.from(badge),top:422,left:0})
+   layers.push({input:Buffer.from(badge),top:365,left:0})
  }
- return sharp({create:{width:1080,height:1200,channels:3,background:cream}})
+ return sharp({create:{width:1080,height:1080,channels:3,background:cream}})
    .composite(layers).jpeg({quality:95,chromaSubsampling:'4:4:4'}).toBuffer()
 }

@@ -105,9 +105,9 @@ if(chat.id!==channelId||chat.type!=='channel')throw Error('Channel mismatch')
 console.log('Ready',queue.length)
 // Only refresh an unreviewed, still-valid photo draft. Never post it to the channel.
 async function refreshLayout(){
- const p=s.tours.find(t=>t.file&&!t.layout&&!s.posts[t.id]&&Date.now()-t.created<expire)
+ const p=s.tours.find(t=>t.file&&t.layout!=='price-square'&&!s.posts[t.id]&&Date.now()-t.created<expire)
  if(!p||s.confirm||s.paused||s.edit)return
- const updated={...p,layout:'price-first'}
+ const updated={...p,layout:'price-square'}
  delete updated.file
  const jpeg=await makeCard(p)
  Object.defineProperty(updated,'jpeg',{value:jpeg,configurable:true})
