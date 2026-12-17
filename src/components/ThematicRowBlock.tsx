@@ -1,43 +1,18 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import type { ThematicRowConfig } from '@/lib/thematic-rows';
+import { HotelPhoto } from '@/components/tours/hotel-photo';
 import type { HotelData } from '@/components/tours/hotel-card';
 import { buildWlHotelUrl, wlBaseUrl as resolveWlBaseUrl, type WlSearchContext } from '@/lib/wl-link';
-import { StarIcon, ArrowRightIcon, BuildingsIcon } from '@/components/icons';
+import { StarIcon, ArrowRightIcon } from '@/components/icons';
 import styles from '@/app/(public)/home.module.css';
 
 function nights(n: number) {
   if (n === 1) return 'ночь';
   if (n >= 2 && n <= 4) return 'ночи';
   return 'ночей';
-}
-
-function HotelPhoto({ hotel }: { hotel: HotelData['hotel'] }) {
-  const [index, setIndex] = useState(0);
-  const sources = [...new Set(hotel.images?.flatMap(image =>
-    [image.webp_x620, image.x500].filter(Boolean)
-  ))];
-  const src = sources[index];
-  const photo = useRef<HTMLImageElement>(null);
-  useEffect(() => {
-    // A server-rendered image can fail before React attaches onError.
-    const image = photo.current;
-    if (image?.complete && !image.naturalWidth) setIndex(index + 1);
-  }, [src, index]);
-  if (!src) {
-    return (
-      <div className={`${styles.thematicListingImage} ${styles.thematicListingImagePlaceholder}`}>
-        <BuildingsIcon size={34} aria-hidden="true" />
-        Фото недоступно
-      </div>
-    );
-  }
-  return (
-    <img key={src} ref={photo} alt={hotel.name} className={styles.thematicListingImage}
-      src={src} loading="lazy" decoding="async" onError={() => setIndex(index + 1)} />
-  );
 }
 
 interface Props {
@@ -111,7 +86,7 @@ export default function ThematicRowBlock({ collection }: Props) {
                   rel="noopener noreferrer"
                   key={`${collection.id}-${item.tour_id}`}
                 >
-                  <HotelPhoto hotel={item.hotel} />
+                  <HotelPhoto hotel={item.hotel} className={styles.thematicListingImage} />
                   <div className={styles.thematicListingBody}>
                     <div className={styles.thematicListingTop}>
                       <p className={styles.thematicListingPlace}>{item.hotel.region_name}</p>
