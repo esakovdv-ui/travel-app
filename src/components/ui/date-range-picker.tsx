@@ -89,19 +89,53 @@ export function DateRangePicker({ value, onChange, onConfirm }: Props) {
 
   const rightMonth = addMonths(leftMonth, 1);
 
+  const [editing, setEditing] = useState<'start' | 'end' | null>(null);
+
+  function editDate(field: 'start' | 'end') {
+    setEditing(field);
+    setHoverDate(null);
+    const date = parseISO(value[field] ?? value.start ?? value.end ?? todayISO);
+    setLeftMonth(new Date(date.getFullYear(), date.getMonth(), 1));
+  }
+
   function handleDayClick(iso: string) {
     if (iso < todayISO) return;
-    if (!value.start || (value.start && value.end)) {
+    setHoverDate(null);
+    if (editing === 'end') {
+      if (iso <= (value.start ?? todayISO)) return;
+      onChange({ ...value, end: iso });
+      setEditing(value.start ? null : 'start');
+    } else if (editing === 'start' || (!value.start && value.end)) {
+      const end = value.end && iso < value.end ? value.end : null;
+      onChange({ ...value, start: iso, end });
+      setEditing(end ? null : 'end');
+    } else if (!value.start || value.end || iso < value.start) {
       onChange({ ...value, start: iso, end: null });
-    } else if (value.start && !value.end) {
-      if (iso < value.start) {
-        onChange({ ...value, start: iso, end: null });
-      } else if (iso === value.start) {
-        onChange({ ...value, start: null, end: null });
-      } else {
-        onChange({ ...value, end: iso });
-      }
+    } else if (iso === value.start) {
+      onChange({ ...value, start: null, end: null });
+    } else {
+      onChange({ ...value, end: iso });
     }
+  }
+
+  function dateChip(field: 'start' | 'end', label: string) {
+    const date = value[field];
+    return (
+      <span className={`${styles.selectedChip} ${editing === field ? styles.editing : ''}`}>
+        <button type="button" className={styles.editDate} aria-pressed={editing === field}
+          aria-label={date ? `${label}: ${formatRu(date)}` : label}
+          onClick={() => editDate(field)}>
+          {date ? formatRu(date) : label}
+        </button>
+        {date && (
+          <button type="button" className={styles.chipClear} aria-label={`Очистить: ${label}`}
+            onClick={() => {
+              setEditing(null);
+              onChange(field === 'start' ? { ...value, start: null, end: null } : { ...value, end: null });
+            }}>×</button>
+        )}
+      </span>
+    );
   }
 
   const nights = value.start && value.end ? nightsCount(value.start, value.end) : null;
@@ -136,7 +170,8 @@ export function DateRangePicker({ value, onChange, onConfirm }: Props) {
           {cells.map((iso, i) => {
             if (!iso) return <span key={`e${i}`} className={styles.dayEmpty} />;
 
-            const isPast = iso < todayISO;
+            const unavailable = iso < todayISO ||
+              (editing === 'end' && iso <= (value.start ?? todayISO));
             const isStart = iso === value.start;
             const isEnd = iso === value.end;
             const effectiveEnd = value.end ?? hoverDate;
@@ -148,14 +183,14 @@ export function DateRangePicker({ value, onChange, onConfirm }: Props) {
               <button
                 key={iso}
                 type="button"
-                disabled={isPast}
+                disabled={unavailable}
                 className={[
                   styles.day,
-                  isPast ? styles.dayPast : '',
+                  unavailable ? styles.dayPast : '',
                   isStart ? styles.dayStart : '',
                   isEnd ? styles.dayEnd : '',
                   !isStart && !isEnd && inRange ? styles.dayInRange : '',
-                  isWeekend && !isPast && !isStart && !isEnd ? styles.dayWeekend : '',
+                  isWeekend && !unavailable && !isStart && !isEnd ? styles.dayWeekend : '',
                 ].filter(Boolean).join(' ')}
                 onClick={() => handleDayClick(iso)}
                 onMouseEnter={() => { if (value.start && !value.end) setHoverDate(iso); }}
@@ -174,21 +209,9 @@ export function DateRangePicker({ value, onChange, onConfirm }: Props) {
     <div className={styles.picker}>
       {/* Selected dates row */}
       <div className={styles.selectedRow}>
-        <span className={styles.selectedChip}>
-          {value.start ? formatRu(value.start) : 'Дата вылета'}
-          {value.start && (
-            <button type="button" className={styles.chipClear}
-              onClick={() => onChange({ ...value, start: null, end: null })}>×</button>
-          )}
-        </span>
+        {dateChip('start', 'Дата вылета')}
         <span className={styles.selectedArrow}>→</span>
-        <span className={styles.selectedChip}>
-          {value.end ? formatRu(value.end) : 'Дата возврата'}
-          {value.end && (
-            <button type="button" className={styles.chipClear}
-              onClick={() => onChange({ ...value, end: null })}>×</button>
-          )}
-        </span>
+        {dateChip('end', 'Дата возврата')}
       </div>
 
       {/* Calendars */}
