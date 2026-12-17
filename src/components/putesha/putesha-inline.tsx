@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { PaperPlaneTilt, ShareNetwork, X } from '@phosphor-icons/react';
 import styles from './putesha-inline.module.css';
+import { requestChat } from './chat-api';
 
 type Leg = { direct?: boolean; flightNo?: string; airline?: { name?: string }; origin?: { code?: string }; destination?: { code?: string }; departure?: string; arrival?: string };
 type Offer = { name: string; city?: string; image?: string; stars?: number; rating?: number; date?: string; nights?: number; meal?: string; price: number; searchType?: string; url?: string; travelers?: { adults: number; kidsAges?: number[] }; flightProof?: { outbound: Leg; inbound: Leg; verifiedAt: string } };
@@ -13,12 +14,8 @@ const assets = '/putesha-preview';
 const meals: Record<string, string> = { RO: 'Без питания', BB: 'Завтраки', HB: 'Завтрак и ужин', FB: 'Трёхразовое питание', AI: 'Всё включено', UAI: 'Ультра всё включено' };
 const date = (value?: string) => value ? new Date(`${value.slice(0, 10)}T12:00:00`).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
 const https = (value?: string) => { try { return new URL(value || '').protocol === 'https:'; } catch { return false; } };
-async function api(body: object): Promise<Reply> {
-  const response = await fetch('/putesha/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  const result = await response.json().catch(() => { throw new Error('Не удалось связаться с Путешей. Попробуйте ещё раз.'); });
-  if (!response.ok) throw new Error(result.error || 'Не получилось получить ответ. Попробуйте ещё раз.');
-  return result;
-}
+const api = (body: object): Promise<Reply> => requestChat(body);
+
 function Avatar() { return <span className={styles.avatar}><img src={`${assets}/idle.png`} alt="" /></span>; }
 function AnimatedAvatar({ state, active, onFinished }: { state: Motion; active: boolean; onFinished: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
@@ -64,6 +61,12 @@ export function PuteshaInline() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [restoring, setRestoring] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [longWait, setLongWait] = useState(false);
+  useEffect(() => {
+    if (!busy) { setLongWait(false); return; }
+    const timer = setTimeout(() => setLongWait(true), 25_000);
+    return () => clearTimeout(timer);
+  }, [busy]);
   const [motion, setMotion] = useState<Motion>('idle');
   const [error, setError] = useState('');
   const [sharing, setSharing] = useState(false);
@@ -144,7 +147,7 @@ export function PuteshaInline() {
   return <aside className={styles.widget} aria-label="Помощник Путеша">
     {!open && <div className={styles.entry}>{questionField(true)}</div>}
     <section className={styles.panel} hidden={!open} role="dialog" aria-modal="false" aria-label="Разговор с Путешей" id="putesha-panel">
-      <header className={styles.header}><div className={styles.identity}><AnimatedAvatar state={motion} active={open} onFinished={() => setMotion('idle')} /><div><strong>Путеша</strong><span role="status">{busy ? 'Готовлю ответ…' : 'Мои путешествия'}</span></div></div><div className={styles.actions}><button type="button" aria-label="Поделиться перепиской" title="Поделиться" disabled={sharing || busy || !messages.some(message => message.role === 'user')} onClick={() => void share()}><ShareNetwork size={21} /></button><button type="button" aria-label="Свернуть Путешу" onClick={close}><X size={23} /></button></div></header>
+      <header className={styles.header}><div className={styles.identity}><AnimatedAvatar state={motion} active={open} onFinished={() => setMotion('idle')} /><div><strong>Путеша</strong><span role="status">{busy ? longWait ? 'Ответ задерживается…' : 'Готовлю ответ…' : 'Мои путешествия'}</span></div></div><div className={styles.actions}><button type="button" aria-label="Поделиться перепиской" title="Поделиться" disabled={sharing || busy || !messages.some(message => message.role === 'user')} onClick={() => void share()}><ShareNetwork size={21} /></button><button type="button" aria-label="Свернуть Путешу" onClick={close}><X size={23} /></button></div></header>
       <div className={styles.log} ref={log} aria-label="Переписка">
         {!messages.length && !restoring && <div className={styles.welcome}><img src={`${assets}/idle.png`} alt="Путеша — ваш попутчик" /><h2>Куда отправимся?</h2><p>Расскажите, какую поездку задумали. Помогу разобраться с вариантами и найти тур или отель.</p><div className={styles.suggestions}>{['Хочу к морю', 'Помоги выбрать направление'].map(text => <button key={text} type="button" onClick={() => { setDraft(text); input.current?.focus(); }}>{text}</button>)}</div></div>}
         {restoring && <p className={styles.info} role="status">Открываю переписку…</p>}

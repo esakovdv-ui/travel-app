@@ -19,9 +19,23 @@ http.createServer((request, response) => {
       if (cookie) headers.cookie = cookie;
     }
   }
+  let deadline;
+  const fail = () => {
+    clearTimeout(deadline);
+    if (response.destroyed || response.writableEnded) return;
+    if (response.headersSent) { response.destroy(); return; }
+    response.writeHead(504, { 'Content-Type': 'application/json; charset=utf-8' });
+    response.end(JSON.stringify({ error: 'Соединение с Путешей прервалось. Попробуйте ещё раз.' }));
+  };
   const upstream = (remote ? https : http).request(new URL(request.url || '/', base), { method: request.method, headers }, result => {
-    response.writeHead(result.statusCode || 502, result.headers); result.pipe(response);
+    response.writeHead(result.statusCode || 502, result.headers);
+    result.on('aborted', fail); result.on('error', fail);
+    result.on('end', () => clearTimeout(deadline));
+    result.on('close', () => { if (!result.complete) fail(); });
+    result.pipe(response);
   });
-  upstream.on('error', () => { if (!response.headersSent) response.writeHead(502, { 'Content-Type': 'text/plain; charset=utf-8' }); response.end('Предпросмотр недоступен. Проверьте локальный Next и соединение.'); });
+  deadline = setTimeout(() => upstream.destroy(new Error('Preview upstream deadline')), chat ? 155_000 : 30_000);
+  upstream.on('error', fail);
+  response.on('close', () => { clearTimeout(deadline); if (!response.writableEnded) upstream.destroy(); });
   request.pipe(upstream);
 }).listen(port, '127.0.0.1', () => console.log(`Путеша: http://127.0.0.1:${port}/`));
