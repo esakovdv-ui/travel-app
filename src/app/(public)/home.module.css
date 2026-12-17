@@ -1,6 +1,6 @@
 /* Оставляем место под закреплённую панель Путеши на главной. */
 .page ~ footer {
-  padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(52px + max(16px, env(safe-area-inset-bottom, 0px)));
 }
 
 .page {
