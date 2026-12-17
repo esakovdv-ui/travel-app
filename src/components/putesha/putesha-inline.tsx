@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Copy, PaperPlaneTilt, ShareNetwork, X } from '@phosphor-icons/react';
+import { CaretUp, Copy, PaperPlaneTilt, ShareNetwork, X } from '@phosphor-icons/react';
 import styles from './putesha-inline.module.css';
 import { requestChat } from './chat-api';
 import { LEGAL_DOCS } from '@/lib/constants';
@@ -195,20 +195,22 @@ export function PuteshaInline() {
   const pending = useRef<{ question: string; requestId: string } | null>(null);
   const log = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
-  const entry = useRef<HTMLTextAreaElement>(null);
+  const entry = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLElement>(null);
+  const returnFocus = useRef(false);
+  const lastRead = useRef<Message[]>([]);
   const locked = useRef(false);
   const latest = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const resize = () => {
-      for (const element of [entry.current, input.current]) {
-        if (!element || !element.getClientRects().length) continue;
-        element.style.height = 'auto';
-        const style = window.getComputedStyle(element);
-        const maximum = parseFloat(style.maxHeight) || 148;
-        const minimum = parseFloat(style.minHeight) || 44;
-        element.style.height = `${Math.min(maximum, Math.max(minimum, element.scrollHeight))}px`;
-        element.style.overflowY = element.scrollHeight > maximum ? 'auto' : 'hidden';
-      }
+      const element = input.current;
+      if (!element || !open) return;
+      element.style.height = 'auto';
+      const style = window.getComputedStyle(element);
+      const maximum = parseFloat(style.maxHeight) || 148;
+      const minimum = parseFloat(style.minHeight) || 44;
+      element.style.height = `${Math.min(maximum, Math.max(minimum, element.scrollHeight))}px`;
+      element.style.overflowY = element.scrollHeight > maximum ? 'auto' : 'hidden';
     };
     resize();
     window.addEventListener('resize', resize);
@@ -241,18 +243,44 @@ export function PuteshaInline() {
     return () => { clearInterval(timer); document.removeEventListener('visibilitychange', update); };
   }, [open, human]);
   useEffect(() => { const show = () => { if (location.hash === '#putesha') setOpen(true); }; show(); window.addEventListener('hashchange', show); return () => window.removeEventListener('hashchange', show); }, []);
+  const close = () => {
+    returnFocus.current = true;
+    setOpen(false);
+  };
+  useLayoutEffect(() => {
+    if (open) input.current?.focus({ preventScroll: true });
+    else if (returnFocus.current) entry.current?.focus({ preventScroll: true });
+    returnFocus.current = false;
+  }, [open]);
   useEffect(() => {
     if (!open) return;
-    input.current?.focus({ preventScroll: true });
-    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape' && !document.querySelector('#putesha-panel dialog[open]')) { setOpen(false); entry.current?.focus({ preventScroll: true }); } };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !panel.current?.querySelector('dialog[open]')) close();
+    };
+    const outside = (event: MouseEvent) => {
+      const surface = panel.current;
+      if (!surface || surface.querySelector('dialog[open]')) return;
+      const path = event.composedPath();
+      if (!path.includes(surface) && !(entry.current && path.includes(entry.current))) setOpen(false);
+    };
+    document.addEventListener('click', outside, true);
     window.addEventListener('keydown', escape);
     const mobile = window.matchMedia('(max-width: 600px)').matches;
     const original = document.body.style.overflow;
     if (mobile) document.body.style.overflow = 'hidden';
-    return () => { window.removeEventListener('keydown', escape); if (mobile) document.body.style.overflow = original; };
+    return () => {
+      document.removeEventListener('click', outside, true);
+      window.removeEventListener('keydown', escape);
+      if (mobile) document.body.style.overflow = original;
+    };
   }, [open]);
-  useEffect(() => { if (open && log.current) { if (busy) log.current.scrollTop = log.current.scrollHeight; else latest.current?.scrollIntoView({ block: 'start', behavior: 'instant' }); } }, [open, messages, busy]);
-  const close = () => { setOpen(false); requestAnimationFrame(() => entry.current?.focus({ preventScroll: true })); };
+  useLayoutEffect(() => {
+    const list = log.current;
+    if (!open || !list || lastRead.current === messages) return;
+    lastRead.current = messages;
+    if (busy || !latest.current) list.scrollTop = list.scrollHeight;
+    else latest.current.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }, [open, messages, busy]);
   const send = async () => {
     const question = draft.trim();
     if (!question || locked.current || restoring) return;
@@ -281,17 +309,18 @@ export function PuteshaInline() {
     } catch (e) { setError(e instanceof Error ? e.message : 'Не удалось заказать звонок.'); }
     finally { setCallbackBusy(false); }
   };
-  const questionField = (inline: boolean) => <form className={inline ? styles.entryForm : styles.composer} onSubmit={event => { event.preventDefault(); void send(); }}>
-    {inline && <button className={styles.intro} type="button" onClick={() => setOpen(true)} aria-label="Открыть переписку с Путешей"><Avatar /><span><strong>Путеша</strong></span></button>}
-    <label className={styles.srOnly} htmlFor={inline ? 'putesha-entry' : 'putesha-question'}>Сообщение Путеше</label>
-    <textarea id={inline ? 'putesha-entry' : 'putesha-question'} ref={inline ? entry : input} rows={1} value={draft} maxLength={1500} placeholder={inline ? 'Куда хотите поехать?' : human ? `Сообщение ${operator || 'менеджеру'}…` : 'Уточнить пожелания…'} onChange={event => setDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send(); } }} />
-    <button className={styles.send} type="submit" aria-label={busy ? 'Путеша готовит ответ' : 'Отправить сообщение'} title="Отправить" disabled={busy || restoring || !draft.trim()}><PaperPlaneTilt size={21} weight="fill" aria-hidden="true" /></button>
-  </form>;
   const lastAssistant = messages.map(message => message.role).lastIndexOf('assistant');
   const selection = [...messages].reverse().find(m => m.role === 'assistant' && m.offers?.length) || messages[lastAssistant];
   return <aside className={styles.widget} aria-label="Помощник Путеша">
-    {!open && <div className={styles.entry}>{questionField(true)}</div>}
-    <section className={styles.panel} hidden={!open} role="dialog" aria-modal="false" aria-label="Разговор с Путешей" id="putesha-panel">
+    <button id="putesha-entry" ref={entry} className={styles.entry} type="button"
+      aria-label="Открыть переписку с Путешей" aria-controls="putesha-panel" aria-expanded={open}
+      inert={open} onClick={() => setOpen(true)}>
+      <Avatar />
+      <strong>Путеша</strong>
+      <span className={styles.prompt}>{draft.trim() ? 'Продолжить сообщение…' : 'Куда хотите поехать?'}</span>
+      <span className={styles.expand}><CaretUp size={18} weight="bold" aria-hidden="true" /></span>
+    </button>
+    <section ref={panel} className={styles.panel} data-open={open} inert={!open} role="dialog" aria-modal="false" aria-label="Разговор с Путешей" id="putesha-panel">
       <header className={styles.header}><div className={styles.identity}><AnimatedAvatar state={motion} active={open} onFinished={() => setMotion('idle')} /><div><strong>Путеша</strong><span role="status">{busy ? human ? 'Передаю сообщение…' : longWait ? 'Ответ задерживается…' : 'Готовлю ответ…' : human ? `В чате ${operator || 'менеджер'}` : 'Мои путешествия'}</span></div></div><div className={styles.actions}><button type="button" aria-label="Поделиться" title="Поделиться" disabled={busy || !selection} onClick={() => setPreview(selection)}><ShareNetwork size={21} /></button><button type="button" aria-label="Свернуть Путешу" onClick={close}><X size={23} /></button></div></header>
       <div className={styles.log} ref={log} aria-label="Переписка">
         {!messages.length && !restoring && <div className={styles.welcome}><img src={`${assets}/idle.png`} alt="Путеша — ваш попутчик" /><h2>Куда отправимся?</h2><p>Расскажите, какую поездку задумали. Помогу разобраться с вариантами и найти тур или отель.</p><div className={styles.suggestions}>{['Хочу к морю', 'Помоги выбрать направление'].map(text => <button key={text} type="button" onClick={() => { setDraft(text); input.current?.focus(); }}>{text}</button>)}</div></div>}
@@ -307,7 +336,11 @@ export function PuteshaInline() {
         <div><button type="submit" disabled={!consent || callbackBusy}>{callbackBusy ? 'Отправляем…' : 'Заказать звонок'}</button><button type="button" disabled={callbackBusy} onClick={() => setCallbackOpen(false)}>Отмена</button></div>
       </form>}
       <div className={styles.service}>{callbackSent ? <span role="status">Заявка на звонок передана менеджеру</span> : <button type="button" onClick={() => setCallbackOpen(value => !value)}>{human ? 'Заказать звонок' : 'Связаться с менеджером'}</button>}</div>
-      {questionField(false)}
+      <form className={styles.composer} onSubmit={event => { event.preventDefault(); void send(); }}>
+        <label className={styles.srOnly} htmlFor="putesha-question">Сообщение Путеше</label>
+        <textarea id="putesha-question" ref={input} rows={1} value={draft} maxLength={1500} placeholder={human ? `Сообщение ${operator || 'менеджеру'}…` : messages.length ? 'Уточнить пожелания…' : 'Куда хотите поехать?'} onChange={event => setDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send(); } }} />
+        <button className={styles.send} type="submit" aria-label={busy ? 'Путеша готовит ответ' : 'Отправить сообщение'} title="Отправить" disabled={busy || restoring || !draft.trim()}><PaperPlaneTilt size={21} weight="fill" aria-hidden="true" /></button>
+      </form>
     </section>
   </aside>;
 }
