@@ -2,10 +2,11 @@ import Link from 'next/link';
 import { BrandLogo } from './brand-logo';
 import { readSearchTags } from '@/lib/search-tags';
 import { LEGAL_DOCS } from '@/lib/constants';
+import { guideHeadings, guides } from '@/lib/travel-guides';
 import styles from './site-footer.module.css';
 
 export function SiteFooter() {
-  // Направления берём из админки (/admin/search-tags) — там у каждого тега
+  // Путеводители берём из админки (/admin/search-tags) — там у каждого тега
   // лежит рабочий href вида /tours?toCountry=TR. Раньше в футере были
   // захардкоженные /tours?category=warm, которые приложение не читает,
   // и все три ссылки вели на пустой экран поиска.
@@ -23,10 +24,7 @@ export function SiteFooter() {
             <p className={styles.tagline}>
               Туры с перелётом и отели без перелёта. Выберите направление и даты поездки.
             </p>
-          </div>
 
-          <div className={styles.column}>
-            <h4>Навигация</h4>
             <nav className={styles.columnLinks} aria-label="Основные разделы">
               <Link href="/tours">Подобрать тур</Link>
               <Link href="/hotels">Отели без перелёта</Link>
@@ -34,11 +32,35 @@ export function SiteFooter() {
           </div>
 
           <div className={styles.column}>
-            <h4>Направления</h4>
-            <nav className={styles.columnLinks} aria-label="Популярные направления">
+            <h4>Туры по странам</h4>
+            <nav className={styles.columnLinks} aria-label="Туры по странам">
               {destinations.map((tag) => (
                 <Link key={tag.id} href={tag.href}>{tag.label}</Link>
               ))}
+            </nav>
+          </div>
+
+          <div className={styles.column}>
+            <h4>Путеводители</h4>
+            <nav className={styles.columnLinks} aria-label="Путеводители">
+              {guides.filter(g => g.kind === 'destinations').map(g => (
+                <Link key={g.slug} href={`/destinations/${g.slug}`}>{guideHeadings[g.slug] ?? g.name}</Link>
+              ))}
+              <Link href="/destinations">Все путеводители</Link>
+            </nav>
+          </div>
+
+          <div className={styles.column}>
+            <h4>Подборки</h4>
+            <nav className={styles.columnLinks} aria-label="Подборки">
+              {guides.filter(g => g.kind === 'collections').map(g => (
+                <Link key={g.slug} href={`/collections/${g.slug}`}>{g.name}</Link>
+              ))}
+              <Link href="/collections">Все подборки</Link>
+            </nav>
+            <h4>Исследования</h4>
+            <nav className={styles.columnLinks} aria-label="Исследования">
+              <Link href="/research">Цены на туры</Link>
             </nav>
           </div>
 

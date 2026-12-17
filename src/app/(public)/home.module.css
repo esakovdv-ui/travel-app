@@ -1,5 +1,10 @@
+/* Оставляем место под закреплённую панель Путеши на главной. */
+.page ~ footer {
+  padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+}
+
 .page {
-  padding-bottom: 32px;
+  padding-bottom: 0;
 }
 .sectionEyebrow {
   color: var(--c-text-muted);

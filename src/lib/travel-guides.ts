@@ -160,3 +160,8 @@ export const guides: Guide[] = [
     sources: [istanbul, { label: 'Visit Tatarstan о прогулке по Казани', url: 'https://www.visit-tatarstan.com/routes/den-v-kazani/' }, { label: 'Visit Petersburg о центральных площадях города', url: 'https://visit-petersburg.ru/route/tp-48-ansambl-tsentralnykh-ploshchadey/' }],
   },
 ];
+
+export const guideHeadings: Record<string, string> = {
+  turkey: 'Отдых в Турции', egypt: 'Отдых в Египте', thailand: 'Отдых в Таиланде',
+  'with-children': 'Отдых с детьми', 'short-trips': 'Куда поехать на 3–4 дня',
+};
