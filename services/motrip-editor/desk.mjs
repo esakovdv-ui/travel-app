@@ -26,11 +26,11 @@ export function custom(text,channel,id){
  return {id,title:Array.from(value.split('\n')[0]).slice(0,30).join(''),kind:'author',method:'sendMessage',body:{chat_id:channel,text:value}}
 }
 const cities={Hurghada:'Хургада',Antalya:'Анталья',Dubai:'Дубай'}
-export function pulse(history,now,channel){
+function cohort(history,now,channel,pair){
  const day=dateKey(now),groups=new Map()
  for(const [key,price] of Object.entries(history[day]||{})){
    const [from,country,city,start,end,id,stars,type,a,k,age,board]=JSON.parse(key)
-   if(from!=='Moscow'||!Object.hasOwn(cities,city)||stars!==5||type!=='package'||a!==2||k!==1||age!==7||board!=='AI'||
+   if(from!=='Moscow'||!Object.hasOwn(cities,city)||stars!==5||type!=='package'||a!==2||k!==(pair?0:1)||age!==(pair?null:7)||board!=='AI'||
     !Number.isSafeInteger(price)||price<=0||start<=day||Date.parse(end)-Date.parse(start)!==7*expire)continue
    if(!groups.has(start))groups.set(start,new Map())
    const set=groups.get(start)
@@ -46,10 +46,17 @@ export function pulse(history,now,channel){
    const median=Math.round((prices[mid]+prices[Math.floor((prices.length-1)/2)])/2)
    return {median,label:cities[city]+' — '+median.toLocaleString('ru-RU')+' ₽ · отелей в выборке '+h.size}
  }).sort((a,b)=>a.median-b.median)
- const text=['📊 Сколько стоит неделя в отеле 5★ на троих?',
- 'Вылет из Москвы '+start.split('-').reverse().join('.')+', 7 ночей. Двое взрослых и ребёнок 7 лет. Включены перелёт, проживание и питание «всё включено».',
+ const text=['📊 Сколько стоит неделя в отеле 5★ '+(pair?'на двоих?':'на троих?'),
+ 'Вылет из Москвы '+start.split('-').reverse().join('.')+', 7 ночей. '+(pair?'Двое взрослых':'Двое взрослых и ребёнок 7 лет')+'. Включены перелёт, проживание и питание «всё включено».',
  lines.map(x=>x.label).join('\n'),
- 'Как читать цифры? Для каждого отеля взяли минимальную цену тура и нашли середину ценового ряда по направлению. Это ориентир для бюджета семьи.',
+ 'Как читать цифры? Для каждого отеля взяли минимальную цену тура и нашли середину ценового ряда по направлению. Это ориентир для бюджета поездки.',
  'Срез поиска за '+day.split('-').reverse().join('.')+'. Цены и наличие могут измениться.'].join('\n\n')
  return {id:'pulse'+day.replaceAll('-',''),title:'📊 Цены на неделю отдыха',snapshot:day,method:'sendMessage',body:{chat_id:channel,text}}
+}
+export function pulse(history,now,channel){
+ const pair=cohort(history,now,channel,true)
+ const family=cohort(history,now,channel,false)
+ if(!pair)return family
+ if(family)pair.body.text+='\n\n'+family.body.text
+ return pair
 }

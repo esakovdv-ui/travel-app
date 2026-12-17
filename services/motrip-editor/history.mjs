@@ -6,7 +6,7 @@ export function targets(now){
  return [0,7,14].map(delta=>searches(now-(daysSinceThursday+delta)*expire))
 }
 export function identity(d){
- return JSON.stringify(['Moscow',d.q.country,d.q.city,d.q.start,d.q.end,d.id,d.stars,'package',2,1,7,'AI'])
+ return JSON.stringify(['Moscow',d.q.country,d.q.city,d.q.start,d.q.end,d.id,d.stars,'package',2,d.q.pair?0:1,d.q.pair?null:7,'AI'])
 }
 export function record(history,rows,now){
  const today=stamp(now)

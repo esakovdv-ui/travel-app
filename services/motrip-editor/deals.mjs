@@ -7,7 +7,7 @@ const money = x => x.toLocaleString('ru-RU') + ' ₽'
 function params(q) {
   return new URLSearchParams({
     toCountry:q.country,toCity:q.city,startDateFrom:format(q.start),startDateTill:format(q.start),
-    endDateFrom:format(q.end),endDateTill:format(q.end),adults:'2',kids:'1',kidsAges:'7',
+    endDateFrom:format(q.end),endDateTill:format(q.end),adults:'2',...(q.pair?{}:{kids:'1',kidsAges:'7'}),
     fromCity:'Moscow',searchType:'package'
   })
 }
@@ -65,9 +65,9 @@ export function draft(deal,now,channel) {
   const detail=change?'Минимальная цена на эти даты снизилась на '+money(change.delta)+' за '+change.days+' дней. Сравниваем предложения отеля с тем же питанием и составом гостей. Номер и рейс могут отличаться.':''
   const label='Посмотреть отель и цены на эти даты →'
   const text=[
-    '✈️ '+q.name+' · '+city.replace(' (город)','')+' · от '+money(price)+' на троих',
+    '✈️ '+q.name+' · '+city.replace(' (город)','')+' · от '+money(price)+(q.pair?' на двоих':' на троих'),
     hotel+' '+stars+'★\nРейтинг '+rating.toLocaleString('ru-RU')+' из 10 · отзывов '+reviews,
-    'Вылет из Москвы '+format(q.start)+' · 7 ночей\nДвое взрослых и ребёнок 7 лет\nПерелёт и проживание, питание «всё включено».',
+    'Вылет из Москвы '+format(q.start)+' · 7 ночей\n'+(q.pair?'Двое взрослых':'Двое взрослых и ребёнок 7 лет')+'\nПерелёт и проживание, питание «всё включено».',
     detail,
     'Цена на '+format(stamp.slice(0,10))+' в '+stamp.slice(11,16)+' мск. На странице отеля выберите «всё включено». Перед оплатой проверьте наличие, багаж и итоговую стоимость.',label
   ].filter(Boolean).join('\n\n')
@@ -76,6 +76,6 @@ export function draft(deal,now,channel) {
     reply_markup:{inline_keyboard:[[{text:'Проверить цены на эти даты',url}]]}}}
 }
 export function valid(p,rows,now) {
-  return now-p.created<expire && rows.some(r=>eligible({...r,changes:p.deal.changes}) && r.n>=6 && r.id===p.deal.id && r.price===p.deal.price &&
+  return now-p.created<expire && rows.some(r=>eligible({...r,changes:p.deal.changes}) && r.n>=6 && !!r.q.pair===!!p.deal.q.pair && r.id===p.deal.id && r.price===p.deal.price &&
     (!p.deal.link||p.deal.link===r.link) && r.stars===p.deal.stars && r.city===p.deal.city && r.hotel===p.deal.hotel)
 }

@@ -64,3 +64,14 @@ test('direct hotel caption, same family and hotel only',()=>{
  params.kids.ages=[8]
  assert.throws(()=>gallery(page(),d))
 })
+test('two adults have independent history, caption, URL and recheck',()=>{
+ const d=list()[0],pair={...d,q:{...d.q,pair:true}}
+ const p=draft(pair,now,'@test'),url=new URL(p.body.entities[0].url)
+ assert.notEqual(identity(pair),identity(d))
+ assert.equal(url.searchParams.get('kids'),'0')
+ assert.equal(url.searchParams.has('kids_ages'),false)
+ assert.match(p.body.text,/на двоих/)
+ assert(!p.body.text.includes('ребёнок'))
+ assert(!valid(p,[d],now))
+ assert(valid(p,[pair],now))
+})

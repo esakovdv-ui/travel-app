@@ -31,3 +31,9 @@ test('author text stays plain and bounded',()=>{
  assert.equal(custom('x'.repeat(3901)),null)
  assert.deepEqual(custom(' Test ','@test','abc').body,{chat_id:'@test',text:'Test'})
 })
+test('pulse keeps pair and family samples separate',()=>{
+ const h={[day]:{}}
+ for(let i=1;i<=6;i++)for(const kids of [0,1])h[day][JSON.stringify(['Moscow','EG','Hurghada','2027-01-21','2027-01-28',i,5,'package',2,kids,kids?7:null,'AI'])]=kids?500:300
+ const t=pulse(h,now,'@test').body.text
+ assert.match(t,/на двоих[\s\S]*300 ₽[\s\S]*на троих[\s\S]*500 ₽/)
+})

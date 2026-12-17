@@ -100,7 +100,7 @@ async function compose(d,source){
  <rect width="1080" height="330" fill="${blue}"/>
  ${text(label,54,82,57,970,'white',head)}
  ${text('от '+d.price.toLocaleString('ru-RU')+' ₽',48,213,113,970,'#ffcd25',head)}
- ${text('За 2 взрослых и ребёнка 7 лет',55,292,49,974,'white')}
+ ${text(d.q.pair?'За двоих взрослых':'За 2 взрослых и ребёнка 7 лет',55,292,49,974,'white')}
  <rect y="454" width="1080" height="262" fill="url(#shade)"/>
  ${mark()}
  ${text(dates(d.q),54,812,60,680,blue,head)}
