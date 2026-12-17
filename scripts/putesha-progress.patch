@@ -1,0 +1,89 @@
+--- a/dist/core/workspace-runtime.js
++++ b/dist/core/workspace-runtime.js
+@@ -35,2 +35,7 @@
+             throw new WorkspaceBusyError('Dialog is busy');
++        const progressKey = workspaceKey(workspace, `progress:${dialogId}:${requestId}`);
++        const report = stage => {
++            // Ordered on this Redis connection, without delaying a tool or failing the turn.
++            void this.redis.set(progressKey, stage, 'EX', 180).catch(() => {});
++        };
+         let leaseLost = false;
+@@ -68,3 +73,3 @@
+             }
+-            const result = await this.run(message, undefined, dialogId, '', '', modelHistory, false, undefined, 'site', undefined, undefined, workspace);
++            const result = await this.run(message, undefined, dialogId, '', '', modelHistory, false, undefined, 'site', undefined, undefined, workspace, report);
+             if (leaseLost || await this.redis.get(lockKey) !== lease)
+@@ -92,2 +97,3 @@
+             clearInterval(renew);
++            void this.redis.del(progressKey).catch(() => {});
+             await this.redis.eval(RELEASE, 1, lockKey, lease);
+--- a/dist/core/agent.js
++++ b/dist/core/agent.js
+@@ -36,3 +36,3 @@
+ // выдумывает статусы обращения (ОС Ани №2, п.1).
+-transferredAt, pendingSearch, workspace = 'mosgortur') {
++transferredAt, pendingSearch, workspace = 'mosgortur', report) {
+     const profile = workspaceProfile(workspace);
+@@ -43,2 +43,3 @@
+     if (workspace === 'my-travel' && isCommercialPolicyQuestion(message)) {
++        report?.('faq');
+         const result = await executeSearchFaq({ question: message }, dialogId, workspace);
+@@ -93,2 +94,3 @@
+         try {
++            report?.(step === 0 ? 'analyze' : 'compose');
+             response = await anthropic.messages.create({
+@@ -188,3 +190,3 @@
+                     else {
+-                        toolResult = await dispatchTool(toolUseBlock.name, toolUseBlock.input, contact, chatId, accessToken, dialogId, channel, workspace);
++                        toolResult = await dispatchTool(toolUseBlock.name, toolUseBlock.input, contact, chatId, accessToken, dialogId, channel, workspace, report);
+                         if (searchKey)
+@@ -245,3 +247,3 @@
+ }
+-async function dispatchTool(name, input, contact, chatId, accessToken, dialogId, channel, workspace = 'mosgortur') {
++async function dispatchTool(name, input, contact, chatId, accessToken, dialogId, channel, workspace = 'mosgortur', report) {
+     if (!workspaceProfile(workspace).crm && ['get_contact', 'update_deal'].includes(name)) {
+@@ -252,2 +254,3 @@
+         case 'resolve_destination':
++            report?.('destination');
+             return executeResolveDestination(input);
+@@ -256,3 +259,3 @@
+                 ? executeSearchTours(input, contact, dialogId, channel)
+-                : executeWorkspaceSearch(input, dialogId);
++                : executeWorkspaceSearch(input, dialogId, report);
+         case 'get_contact':
+@@ -262,2 +265,3 @@
+         case 'search_faq':
++            report?.('faq');
+             return executeSearchFaq(input, dialogId, workspace);
+--- a/dist/core/workspace-search.js
++++ b/dist/core/workspace-search.js
+@@ -27,3 +27,3 @@
+ }
+-export async function executeWorkspaceSearch(input, dialogId) {
++export async function executeWorkspaceSearch(input, dialogId, report) {
+     const empty = (note) => ({ hotels: [], total_found: 0, search_url: '', outcome: 'no_results', note });
+@@ -66,4 +66,7 @@
+             };
++            report?.('search');
+             const result = await executeSearchTours(searchInput, undefined, dialogId, 'site', 'my-travel');
+-            results.push(input.directOnly === true && result.outcome === 'ok'
++            const checkFlights = input.directOnly === true && result.outcome === 'ok';
++            if (checkFlights) report?.('flights');
++            results.push(checkFlights
+                 ? await verifyDirectFlights(result, searchInput, departure, commercialSearchClient(), deadline)
+--- a/adapters/chat/web-server.mjs
++++ b/adapters/chat/web-server.mjs
+@@ -43,5 +43,11 @@
+ let raw='',size=0;for await(const chunk of req){size+=chunk.length;if(size>8192)return send(413,{});raw+=chunk;}let body;try{body=JSON.parse(raw);}catch{return send(400,{});}
+-if(!body||!['history','message','share','shareSelection','callback','updates'].includes(body.action)||Object.keys(body).some(k=>!(body.action==='callback'?['action','phone','consent']:['action','question','requestId']).includes(k)))return send(400,{});
++if(!body||!['history','message','share','shareSelection','callback','updates','progress'].includes(body.action)||Object.keys(body).some(k=>!(body.action==='callback'?['action','phone','consent']:['action','question','requestId']).includes(k)))return send(400,{});
+ const owner=session(req.headers.cookie);headers['Set-Cookie']=`putesha_chat=${owner.value}; HttpOnly; Secure; SameSite=Strict; Path=/putesha/; Max-Age=7776000`;
+-const minute=Math.floor(Date.now()/60000);for(const[k,v]of rates)if(v.minute!==minute)rates.delete(k);const key=String(req.headers['x-real-ip']||req.socket.remoteAddress)+':'+body.action+(body.action==='updates'?':'+owner.id:''),rate=rates.get(key),count=rate?.minute===minute?rate.count+1:1;if(rates.size>10000||count>(body.action==='callback'?3:body.action==='message'?6:body.action==='updates'?60:30))return send(429,{error:'Слишком много запросов. Попробуйте через минуту.'});rates.set(key,{minute,count});
++const minute=Math.floor(Date.now()/60000);for(const[k,v]of rates)if(v.minute!==minute)rates.delete(k);const key=String(req.headers['x-real-ip']||req.socket.remoteAddress)+':'+body.action+(['updates','progress'].includes(body.action)?':'+owner.id:''),rate=rates.get(key),count=rate?.minute===minute?rate.count+1:1;if(rates.size>10000||count>(body.action==='callback'?3:body.action==='message'?6:['updates','progress'].includes(body.action)?60:30))return send(429,{error:'Слишком много запросов. Попробуйте через минуту.'});rates.set(key,{minute,count});
++if(body.action==='progress'){
++ delete headers['Set-Cookie'];
++ if(typeof body.requestId!=='string'||!/^[a-zA-Z0-9_-]{1,100}$/.test(body.requestId)||'question' in body)return send(400,{});
++ const stage=await settings.get('workspace:my-travel:progress:'+owner.id+':'+body.requestId);
++ return send(200,{stage:['analyze','destination','faq','search','flights','compose'].includes(stage)?stage:null});
++}
+ if(body.action==='callback'){

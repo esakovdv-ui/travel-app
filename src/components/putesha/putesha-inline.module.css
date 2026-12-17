@@ -279,3 +279,28 @@
     .service button { min-height: 30px; }
   }
 }
+
+.progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  margin: -4px 0 12px -4px;
+  font-size: 15px;
+  line-height: 1.4;
+  font-weight: 500;
+  color: var(--ink);
+}
+.sphere {
+  width: 52px;
+  height: 52px;
+  flex: none;
+  background: radial-gradient(circle, #1c95ff26, #64caff22 55%, transparent 71%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .progress span { animation: revealStage 180ms cubic-bezier(.23, 1, .32, 1); }
+}
+@keyframes revealStage {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
