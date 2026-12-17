@@ -332,7 +332,11 @@ header:has(.segActive) { z-index: 1201; }
 
 /* Keep iOS from zooming the page when the destination input receives focus. */
 @supports (-webkit-touch-callout: none) {
-  .bar { --search-value-size: max(16px, 1rem); }
+  .bar {
+    --search-value-size: max(16px, 1rem);
+    /* Safari places input text one pixel below the inactive label. */
+    --search-input-offset: -1px;
+  }
 }
 
 /* Mobile */

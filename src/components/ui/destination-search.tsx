@@ -56,6 +56,32 @@ export function DestinationSearch({ value, onChange, onSelect }: Props) {
     }
   }, []);
   useEffect(() => {
+    const viewport = window.visualViewport;
+    const dropdown = list.current;
+    if (!viewport || !dropdown) return;
+
+    const fitSuggestions = () => {
+      // The software keyboard shrinks the visual viewport, not necessarily dvh.
+      const bottom = viewport.offsetTop + viewport.height;
+      const available = bottom - dropdown.getBoundingClientRect().top;
+      dropdown.style.setProperty('--available-height', `${Math.max(0, available)}px`);
+    };
+    const observer = new ResizeObserver(() => {
+      dropdown.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+    });
+    observer.observe(dropdown);
+    fitSuggestions();
+    viewport.addEventListener('resize', fitSuggestions);
+    viewport.addEventListener('scroll', fitSuggestions);
+    window.addEventListener('scroll', fitSuggestions);
+    return () => {
+      observer.disconnect();
+      viewport.removeEventListener('resize', fitSuggestions);
+      viewport.removeEventListener('scroll', fitSuggestions);
+      window.removeEventListener('scroll', fitSuggestions);
+    };
+  }, []);
+  useEffect(() => {
     if (q && q.length < 3) return;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;

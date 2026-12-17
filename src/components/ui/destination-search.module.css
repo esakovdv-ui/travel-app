@@ -5,6 +5,8 @@
 }
 
 .input {
+  position: relative;
+  top: var(--search-input-offset, 0);
   display: block;
   width: 100%;
   border: none;
@@ -58,7 +60,7 @@
   box-shadow: var(--shadow-lg);
   padding: 8px 0;
   z-index: 100;
-  max-height: min(440px, 55dvh);
+  max-height: min(440px, 55dvh, calc(var(--available-height, 100dvh) - 12px));
   overscroll-behavior: contain;
   overflow-y: auto;
 }
@@ -119,6 +121,8 @@
   font-weight: 600;
 }
 @media (max-width: 860px) {
+  .groupLabel { padding-block: 5px 2px; }
+  .option { padding-block: 7px; }
   .dropdown {
     left: -10px;
     width: calc(100% + 20px);
