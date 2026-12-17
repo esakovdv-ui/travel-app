@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { guides, type Guide } from '@/lib/travel-guides';
+import { guideHeadings, guides, type Guide } from '@/lib/travel-guides';
 import { buildMetadata, getSiteUrl } from '@/lib/seo';
 import { readThematicRows } from '@/lib/thematic-rows';
 import { DESTINATION_OPTIONS } from '@/lib/destinations';
@@ -9,10 +9,6 @@ import s from './guide.module.css';
 
 type Kind = Guide['kind'];
 const names = { destinations: 'Направления', collections: 'Подборки' };
-const headings: Record<string, string> = {
-  turkey: 'Отдых в Турции', egypt: 'Отдых в Египте', thailand: 'Отдых в Таиланде',
-  'with-children': 'Отдых с детьми', 'short-trips': 'Куда поехать на 3–4 дня',
-};
 const covers: Record<string, string> = {
   turkey: 'turkey-coast', egypt: 'sharm', thailand: 'samui',
   'with-children': 'family-coast', 'short-trips': 'city-break',
@@ -79,7 +75,7 @@ export function GuidePage({ kind, slug }: { kind: Kind; slug: string }) {
   return <main className={`shell ${s.page}`}>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, '\\u003c') }} />
     <nav className={s.crumb} aria-label="Хлебные крошки"><Link href="/">Главная</Link> / <Link href={'/' + kind}>{names[kind]}</Link> / {g.name}</nav>
-    <section className={s.hero}><div><h1>{headings[slug]}</h1><p>{g.intro}</p></div>
+    <section className={s.hero}><div><h1>{guideHeadings[slug]}</h1><p>{g.intro}</p></div>
       <img src={'/guides/' + covers[slug] + '.jpg'} alt="" fetchPriority="high" /></section>
     <nav className={s.nav} aria-label="Разделы страницы">{sections.map(([id, name]) =>
       <a key={id} href={'#' + id}>{name}</a>)}</nav>
