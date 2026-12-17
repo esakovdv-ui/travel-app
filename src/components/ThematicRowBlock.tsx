@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import type { ThematicRowConfig } from '@/lib/thematic-rows';
 import type { HotelData } from '@/components/tours/hotel-card';
@@ -20,6 +20,12 @@ function HotelPhoto({ hotel }: { hotel: HotelData['hotel'] }) {
     [image.webp_x620, image.x500].filter(Boolean)
   ))];
   const src = sources[index];
+  const photo = useRef<HTMLImageElement>(null);
+  useEffect(() => {
+    // A server-rendered image can fail before React attaches onError.
+    const image = photo.current;
+    if (image?.complete && !image.naturalWidth) setIndex(index + 1);
+  }, [src, index]);
   if (!src) {
     return (
       <div className={`${styles.thematicListingImage} ${styles.thematicListingImagePlaceholder}`}>
@@ -29,7 +35,7 @@ function HotelPhoto({ hotel }: { hotel: HotelData['hotel'] }) {
     );
   }
   return (
-    <img key={src} alt={hotel.name} className={styles.thematicListingImage}
+    <img key={src} ref={photo} alt={hotel.name} className={styles.thematicListingImage}
       src={src} loading="lazy" decoding="async" onError={() => setIndex(index + 1)} />
   );
 }
