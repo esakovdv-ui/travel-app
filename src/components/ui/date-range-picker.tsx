@@ -26,6 +26,28 @@ function parseISO(s: string): Date {
   return new Date(y, m - 1, d);
 }
 
+export function newYearRange(today = new Date()): DateRangeValue {
+  const year = today.getFullYear();
+  const january = today.getMonth() === 0 && today.getDate() < 8;
+  return {
+    start: toISO(january ? today : new Date(year, 11, 31)),
+    end: toISO(new Date(january ? year : year + 1, 0, 8)),
+    flex: 0,
+  };
+}
+
+export function shortTripRange(range: DateRangeValue, today = new Date()): DateRangeValue {
+  const start = range.start && range.start >= toISO(today)
+    ? range.start
+    : toISO(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1));
+  // Seven calendar days include both arrival and departure.
+  const limit = parseISO(start);
+  limit.setDate(limit.getDate() + 6);
+  const last = toISO(limit);
+  const end = range.end && range.end > start && range.end < last ? range.end : last;
+  return { start, end, flex: 0 };
+}
+
 function addMonths(date: Date, n: number): Date {
   const d = new Date(date.getFullYear(), date.getMonth() + n, 1);
   return d;

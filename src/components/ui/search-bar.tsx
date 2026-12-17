@@ -4,7 +4,7 @@ import {
   MagnifyingGlassIcon, MapPinIcon, CalendarBlankIcon,
   UsersThreeIcon, AirplaneTakeoffIcon, BuildingsIcon, XIcon,
 } from '@/components/icons';
-import { DateRangePicker, DateRangeValue } from './date-range-picker';
+import { DateRangePicker, DateRangeValue, newYearRange, shortTripRange } from './date-range-picker';
 import { DestinationSearch } from './destination-search';
 import { restore, type Choice } from '@/lib/kuda';
 import styles from './search-bar.module.css';
@@ -37,6 +37,7 @@ import type { GuideSelection } from '@/lib/guide-search';
 
 interface Props {
   guide?: boolean;
+  showShortcuts?: boolean;
   initialValues?: Partial<SearchBarValues>;
   onSearch: (v: SearchBarValues) => void;
   loading?: boolean;
@@ -99,7 +100,7 @@ function nightsWord(n: number) {
 }
 
 export function SearchBar({
-  guide, initialValues, onSearch, loading,
+  guide, showShortcuts, initialValues, onSearch, loading,
   showTabs = false, initialTab, tab: tabProp, onTabChange, onValuesChange,
 }: Props) {
   const [internalTab, setInternalTab] = useState<SearchTab>(
@@ -139,6 +140,14 @@ export function SearchBar({
     window.addEventListener('guide-select', selectPlace);
     return () => window.removeEventListener('guide-select', selectPlace);
   }, [guide, destination]);
+  const kidsShortcut = useRef<HTMLButtonElement>(null);
+  const addChild = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (activeField === 'who' && document.activeElement === kidsShortcut.current) {
+      addChild.current?.focus({ preventScroll: true });
+    }
+  }, [activeField]);
+
   const wrapRef = useRef<HTMLDivElement>(null);
 
   // Закрываем поповер при клике вне компонента
@@ -345,7 +354,14 @@ export function SearchBar({
               <span className={styles.submitBtnText}>{loading ? 'Ищем...' : 'Поиск'}</span>
             </button>
             {activeField === 'who' && (
-              <div className={`${styles.popover} ${styles.popoverRight}`} onClick={e => e.stopPropagation()}>
+              <div className={`${styles.popover} ${styles.popoverRight}`} onClick={e => e.stopPropagation()}
+                onKeyDown={e => {
+                  if (e.key === 'Escape') {
+                    setActiveField(null);
+                    kidsShortcut.current?.focus();
+                  }
+                }}
+              >
                 <div className={styles.guestRow}>
                   <div>
                     <p className={styles.guestLabel}>Взрослые</p>
@@ -363,9 +379,9 @@ export function SearchBar({
                     <p className={styles.guestHint}>До 12 лет</p>
                   </div>
                   <div className={styles.counter}>
-                    <button type="button" className={styles.counterBtn} onClick={() => handleKidsChange(kids - 1)} disabled={kids === 0}>−</button>
+                    <button type="button" aria-label="Убрать ребёнка" className={styles.counterBtn} onClick={() => handleKidsChange(kids - 1)} disabled={kids === 0}>−</button>
                     <span className={styles.counterVal}>{kids}</span>
-                    <button type="button" className={styles.counterBtn} onClick={() => handleKidsChange(kids + 1)}>+</button>
+                    <button type="button" ref={addChild} aria-label="Добавить ребёнка" className={styles.counterBtn} onClick={() => handleKidsChange(kids + 1)}>+</button>
                   </div>
                 </div>
                 {kidsAges.length > 0 && (
@@ -374,7 +390,7 @@ export function SearchBar({
                     {kidsAges.map((age, i) => (
                       <div key={i} className={styles.kidsAgeRow}>
                         <span className={styles.guestHint}>Ребёнок {i + 1}</span>
-                        <select className={styles.ageSelect} value={age}
+                        <select aria-label={`Возраст ребёнка ${i + 1}`} className={styles.ageSelect} value={age}
                           onChange={e => { const next = [...kidsAges]; next[i] = +e.target.value; setKidsAges(next); }}
                         >
                           {Array.from({ length: 18 }, (_, n) => (
@@ -390,6 +406,24 @@ export function SearchBar({
           </div>
         </div>
       </form>
+      {showShortcuts && (
+        <div className={styles.searchPills} role="group" aria-label="Быстрые настройки поиска">
+          <button type="button" className={styles.searchPill} onClick={() => {
+            setDestination(restore({ toCountry: 'TR' }));
+            setActiveField(null);
+          }}>Популярно: Турция</button>
+          <button type="button" className={styles.searchPill} onClick={() => {
+            setDateRange(newYearRange());
+            setActiveField(null);
+          }}>На новогодние</button>
+          <button type="button" ref={kidsShortcut} className={styles.searchPill} aria-expanded={activeField === 'who'}
+            onClick={() => toggle('who')}>С детьми</button>
+          <button type="button" className={styles.searchPill} onClick={() => {
+            setDateRange(shortTripRange(dateRange));
+            setActiveField(null);
+          }}>До 7 дней</button>
+        </div>
+      )}
     </div>
   );
 }
