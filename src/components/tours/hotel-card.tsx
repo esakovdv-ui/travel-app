@@ -1,4 +1,5 @@
 'use client';
+import { MapPinIcon } from '@/components/icons';
 import styles from './hotel-card.module.css';
 import { buildWlHotelUrl, type WlSearchContext } from '@/lib/wl-link';
 
@@ -32,6 +33,10 @@ export interface HotelData {
       line?: number | null;
     };
   };
+}
+
+export function hasCoordinates({ hotel }: HotelData) {
+  return Number.isFinite(hotel.lat) && Number.isFinite(hotel.long);
 }
 
 // ── Словари ──────────────────────────────────────────────────────────────
@@ -74,6 +79,7 @@ export function HotelCard({
   wlBaseUrl,
   wl,
   variant = 'card',
+  onShowMap,
   onMouseEnter,
   onMouseLeave,
 }: {
@@ -82,6 +88,7 @@ export function HotelCard({
   /** Контекст поиска — без него WL откроет отель на своих датах и своей цене. */
   wl?: WlSearchContext;
   variant?: 'card' | 'row';
+  onShowMap?: () => void;
   onMouseEnter?: () => void;
   onMouseLeave?: () => void;
 }) {
@@ -93,6 +100,8 @@ export function HotelCard({
   const instant  = h.extras?.instant_confirm;
   const cheap    = h.extras?.cheap;
 
+  const location = [h.hotel.region_name, h.hotel.city]
+    .filter((v, i, arr) => v && arr.indexOf(v) === i).join(' · ');
   const specs: string[] = [];
   if (f?.line)             specs.push(`${f.line} линия`);
   if (f?.beach_distance)   specs.push(`${f.beach_distance} м до пляжа`);
@@ -157,20 +166,18 @@ export function HotelCard({
           )}
         </div>
 
-        {/* Локация */}
-        {/* Собираем через фильтр: у части отелей region_name пустой,
-            и склейка напрямую давала висячий разделитель «📍 · Анталья». */}
-        <p className={styles.location}>
-          <span className={styles.locationIcon}>📍</span>
-          {[h.hotel.region_name, h.hotel.city]
-            .filter((v, i, arr) => v && arr.indexOf(v) === i)
-            .join(' · ')}
-        </p>
+        {onShowMap && hasCoordinates(h) ? (
+          <button type="button" className={styles.location} onClick={onShowMap}
+            aria-label={`Показать на карте: ${h.hotel.name}, ${location}`}>
+            <MapPinIcon className={styles.locationIcon} size={15} aria-hidden="true" />
+            <span>{location || 'На карте'}</span>
+          </button>
+        ) : location && <p className={styles.location}>{location}</p>}
 
         {/* Характеристики */}
         {specs.length > 0 && (
           <div className={styles.specs}>
-            {specs.map(s => <span key={s} className={styles.spec}>{s}</span>)}
+            {specs.map(spec => <span key={spec}>{spec}</span>)}
           </div>
         )}
 
@@ -199,6 +206,7 @@ export function HotelCard({
               Telegram и Instagram, и кнопка молча переставала работать. */}
           <a
             className={styles.bookBtn}
+            aria-label={`Смотреть: ${h.hotel.name}`}
             href={buildWlHotelUrl(
               wlBaseUrl,
               { link: h.hotel.link, minPrice: h.min_price, nights: h.min_price_nights, dates: h.dates },

@@ -189,6 +189,16 @@ export function SearchBar({
     setActiveField(v => v === field ? null : field);
   }
 
+  function fieldKeys(event: React.KeyboardEvent<HTMLDivElement>, field: string) {
+    if (event.target !== event.currentTarget) return;
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      toggle(field);
+    } else if (event.key === 'Escape') {
+      setActiveField(null);
+    }
+  }
+
   function handleKidsChange(n: number) {
     const next = Math.max(0, n);
     setKids(next);
@@ -249,6 +259,7 @@ export function SearchBar({
             <div
               className={`${styles.seg} ${styles.segFrom} ${activeField === 'from' ? styles.segActive : ''}`}
               onClick={() => toggle('from')}
+              onKeyDown={e => fieldKeys(e, 'from')} aria-expanded={activeField === 'from'}
               role="button" tabIndex={0}
             >
               <span className={styles.segRow}>
@@ -306,6 +317,7 @@ export function SearchBar({
           <div
             className={`${styles.seg} ${styles.segWhen} ${activeField === 'when' ? styles.segActive : ''}`}
             onClick={() => toggle('when')}
+            onKeyDown={e => fieldKeys(e, 'when')} aria-expanded={activeField === 'when'}
             role="button" tabIndex={0}
           >
             <span className={styles.segRow}>
@@ -340,6 +352,7 @@ export function SearchBar({
           <div
             className={`${styles.seg} ${styles.segWho} ${activeField === 'who' ? styles.segActive : ''}`}
             onClick={() => toggle('who')}
+            onKeyDown={e => fieldKeys(e, 'who')} aria-expanded={activeField === 'who'}
             role="button" tabIndex={0}
           >
             <div className={styles.segText}>
@@ -368,9 +381,9 @@ export function SearchBar({
                     <p className={styles.guestHint}>От 13 лет</p>
                   </div>
                   <div className={styles.counter}>
-                    <button type="button" className={styles.counterBtn} onClick={() => setAdults(v => Math.max(1, v - 1))}>−</button>
+                    <button type="button" className={styles.counterBtn} aria-label="Убрать взрослого" disabled={adults <= 1} onClick={() => setAdults(v => Math.max(1, v - 1))}>−</button>
                     <span className={styles.counterVal}>{adults}</span>
-                    <button type="button" className={styles.counterBtn} onClick={() => setAdults(v => Math.min(8, v + 1))}>+</button>
+                    <button type="button" className={styles.counterBtn} aria-label="Добавить взрослого" disabled={adults >= 8} onClick={() => setAdults(v => Math.min(8, v + 1))}>+</button>
                   </div>
                 </div>
                 <div className={styles.guestRow}>

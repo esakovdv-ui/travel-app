@@ -1,6 +1,6 @@
 'use client';
 import { useState, useEffect, Suspense, useMemo } from 'react';
-import dynamic from 'next/dynamic';
+import { ResultsMap } from '@/components/tours/results-map';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { HotelCard, HotelData } from '@/components/tours/hotel-card';
 import { FiltersPanel, FiltersData, ActiveFilters, EMPTY_FILTERS } from '@/components/tours/filters-panel';
@@ -9,11 +9,6 @@ import { toUserSearchError } from '@/lib/search-errors';
 import { hotelsLabel } from '@/lib/utils';
 import styles from '../tours/tours.module.css';
 import { wlBaseUrl as resolveWlBaseUrl, type WlSearchContext } from '@/lib/wl-link';
-
-const HotelMap = dynamic(
-  () => import('@/components/tours/hotel-map').then(m => m.HotelMap),
-  { ssr: false }
-);
 
 function applyFilters(hotels: HotelData[], f: ActiveFilters): HotelData[] {
   return hotels.filter(h => {
@@ -42,6 +37,7 @@ function HotelsPageInner() {
   const [loading, setLoading] = useState(false);
   const [error, setError]     = useState<string | null>(null);
   const [searched, setSearched] = useState(false);
+  const [mapFocus, setMapFocus] = useState<{ hotel: HotelData } | null>(null);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   // Контекст последнего поиска — нужен ссылкам на карточки отелей в WL.
   const [wl, setWl] = useState<WlSearchContext | undefined>(undefined);
@@ -59,6 +55,7 @@ function HotelsPageInner() {
     setLoading(true);
     setError(null);
     setHotels([]);
+    setMapFocus(null);
     setWl(undefined);
     setFilters({});
     const priceMin = Number(searchParams.get('priceMin'));
@@ -123,7 +120,6 @@ function HotelsPageInner() {
   }, [router, searchParams]);
 
   const filtered = useMemo(() => applyFilters(hotels, active), [hotels, active]);
-  const hasMap   = useMemo(() => filtered.some(h => h.hotel.lat && h.hotel.long), [filtered]);
 
   return (
     <div className={styles.page}>
@@ -139,6 +135,7 @@ function HotelsPageInner() {
               active={active}
               onChange={setActive}
               totalCount={hotels.length}
+              resultLabel={hotelsLabel}
               filteredCount={filtered.length}
             />
           </aside>
@@ -161,6 +158,7 @@ function HotelsPageInner() {
                     wlBaseUrl={wlBaseUrl}
                     wl={wl}
                     variant="row"
+                    onShowMap={() => setMapFocus({ hotel: h })}
                     onMouseEnter={() => setHoveredId(h.tour_id)}
                     onMouseLeave={() => setHoveredId(null)}
                   />
@@ -176,11 +174,8 @@ function HotelsPageInner() {
             )}
           </div>
 
-          {hasMap && (
-            <div className={styles.mapPanel}>
-              <HotelMap hotels={filtered} hoveredId={hoveredId} wlBaseUrl={wlBaseUrl} wl={wl} />
-            </div>
-          )}
+          <ResultsMap hotels={filtered} hoveredId={hoveredId} wlBaseUrl={wlBaseUrl} wl={wl}
+            focus={mapFocus} onClose={() => setMapFocus(null)} />
         </div>
       )}
 
