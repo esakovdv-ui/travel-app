@@ -1,3 +1,4 @@
+import {plan,pulse,custom,short} from './desk.mjs'
 import {targets,eligible,record,identity} from './history.mjs'
 import {attach,deliver} from './photos.mjs'
 import {moscow,search,pick,draft,valid,expire} from './deals.mjs'
@@ -5,6 +6,9 @@ import fs from 'node:fs'
 import {createHash} from 'node:crypto'
 import {api,dir} from './api.mjs'
 const queue=JSON.parse(fs.readFileSync(dir+'queue.json'))
+const stockFile=dir+'library.json'
+if(fs.existsSync(stockFile))queue.push(...JSON.parse(fs.readFileSync(stockFile)))
+if(new Set(queue.map(p=>p.id)).size!==queue.length)throw Error('Duplicate material')
 const state=dir+'state.json'
 const s=fs.existsSync(state)?JSON.parse(fs.readFileSync(state)):{offset:0,posts:{}}
 function save(){
@@ -18,21 +22,72 @@ for(const p of queue){
  if(!['sendMessage','sendPoll'].includes(p.method)||p.body.chat_id!==channel)throw Error('Invalid queue')
 }
 s.tours ??= []
+s.own ??= []
 const prices=dir+'prices.json'
 const history=fs.existsSync(prices)?JSON.parse(fs.readFileSync(prices)):{}
 function persistPrices(){
  fs.writeFileSync(prices+'.tmp',JSON.stringify(history),{mode:0o600})
  fs.renameSync(prices+'.tmp',prices)
 }
-const materials=()=>[...s.tours.filter(p=>Date.now()-p.created<expire),...queue]
+const materials=()=>[...s.tours.filter(p=>Date.now()-p.created<expire),...s.own,...queue,pulse(history,Date.now(),channel)].filter(Boolean)
 const send=(text,rows=[])=>api('sendMessage',{chat_id:s.owner,text,...(rows.length?{reply_markup:{inline_keyboard:rows}}:{})})
 const button=(text,callback_data)=>({text,callback_data})
 const status=id=>s.posts[id]?.status||'Черновик'
 const body=p=>({...p.body,...(s.posts[p.id]?.text?{text:s.posts[p.id].text}:{}),chat_id:channelId})
 const hash=p=>createHash('sha256').update(p.layout||'').update(JSON.stringify(p.slides||[])).update(JSON.stringify(body(p))).digest('hex').slice(0,16)
-async function menu(){
+const title=p=>p.deal?'✈ '+p.deal.hotel:p.kind==='author'?Array.from(body(p).text.split('\n')[0]).slice(0,30).join(''):p.title||names[p.id]||p.id
+const view=(p,prefix='')=>[button(prefix+title(p)+' · '+status(p.id),'view:'+p.id)]
+function reset(){
  delete s.edit;delete s.pending;delete s.confirm;save()
- return send('Редакция «Мои путешествия» · @moitravels\nВыберите материал. Публикация только после отдельного подтверждения.',materials().map(p=>[button((p.deal?'✈ '+p.deal.hotel:names[p.id])+' · '+status(p.id),'view:'+p.id)]))
+}
+function live(){
+ const item=pulse(history,Date.now(),channel)
+ return item&&momentReady(item)?item:null
+}
+function momentReady(item){
+ return !s.posts[item.id]||s.posts[item.id].status==='Черновик'
+}
+async function menu(){
+ reset()
+ const current=materials().filter(p=>!p.kind&&!p.snapshot)
+ return send('Мои путешествия · редакция\n\n/week — план на семь дней\n/stock — все тексты и опросы\n/pulse — сводка цен за сегодня\n/draft — добавить свой текст\n\nПубликация только после двух нажатий.',[
+ [button('📅 План недели','week'),button('📚 Запас','stock:0')],
+ [button('📊 Сводка цен','pulse'),button('✍️ Свой текст','compose')],
+ ...current.map(p=>view(p))])
+}
+async function week(){
+ reset()
+ const items=materials()
+ const slots=plan(items,s,Date.now())
+ s.plan=Object.fromEntries(slots);save()
+ const rows=slots.map(([date,id])=>view(items.find(p=>p.id===id),short(date)+' · '))
+ const fresh=live()
+ if(fresh)rows.push([button('📊 Срез цен за сегодня','pulse')])
+ for(const p of items.filter(p=>p.deal&&momentReady(p)))rows.push(view(p))
+ rows.push([button('Запас','stock:0'),button('В меню','list')])
+ return send('📅 План на семь дней · Москва\n\n'+slots.length+' из 7 тем готово. Даты рекомендованные. Туры и сводка идут отдельно, пока данные свежие.\n\nВыберите материал для просмотра.',rows)
+}
+async function stock(page=0){
+ reset()
+ const items=materials().filter(p=>p.kind||p.snapshot)
+ const start=page*8,rows=items.slice(start,start+8).map(p=>view(p))
+ const nav=[]
+ if(start>0)nav.push(button('←','stock:'+(page-1)))
+ if(start+8<items.length)nav.push(button('→','stock:'+(page+1)))
+ if(nav.length)rows.push(nav)
+ rows.push([button('Свой текст','compose'),button('План','week'),button('Меню','list')])
+ const ready=items.filter(p=>['Черновик','Изменено'].includes(status(p.id))).length
+ return send('📚 Запас редакции · готово '+ready+'\nОтложенные материалы можно вернуть из карточки.',rows)
+}
+async function compose(){
+ reset();s.edit='new';save()
+ return send('Пришлите пост одним сообщением до 3900 знаков. Я сохраню его в запасе. Отмена /menu')
+}
+async function showPulse(){
+ reset()
+ const p=pulse(history,Date.now(),channel)
+ if(!p)return send('Сегодня пока нет выборки хотя бы из шести отелей 5★ на одни даты. /week')
+ return preview(p)
 }
 async function preview(p,confirm=false){
  if(p.layout==='gallery-v1'&&!p.files&&!p.buffers&&!await attach(p))return send('Фото временно недоступны. Откройте /menu позже.')
@@ -42,9 +97,9 @@ async function preview(p,confirm=false){
  if(!locked){
  if(confirm)rows.push([button('Да, отправить в @moitravels','send:'+key)])
  else rows.push([button('Опубликовать…','check:'+key),button(status(p.id)==='Отложено'?'Вернуть':'Отложить','hold:'+key)])
- if(!confirm&&b.text&&!p.deal)rows.push([button('Изменить текст','edit:'+key)])
+ if(!confirm&&b.text&&!p.deal&&!p.snapshot)rows.push([button('Изменить текст','edit:'+key)])
  }
- rows.push([button('К списку','list')])
+ rows.push([button('План','week'),button('Запас','stock:0'),button('Меню','list')])
  const content=b.text||[b.question,...b.options.map(o=>'• '+o.text)].join('\n')
  const caption=(p.note||'')+(confirm?'Подтвердите публикацию в @moitravels\n\n':'')+content
  if(p.deal&&caption.length>1024)throw Error('Caption too long')
@@ -70,7 +125,17 @@ async function handle(u){
    return send(s.paused?'Поиск приостановлен. Включить /resume':'Поиск включён. Проверка ежедневно в 10:00 мск.')
  }
  if(m.text==='/start'||m.text==='/menu')return menu()
- const p=queue.find(p=>p.id===s.edit)
+ if(m.text==='/week')return week()
+ if(m.text==='/stock')return stock()
+ if(m.text==='/pulse')return showPulse()
+ if(m.text==='/draft')return compose()
+ if(s.edit==='new'){
+   if(!m.text||m.text.startsWith('/'))return send('Нужен обычный текст. Отмена /menu')
+   const item=custom(m.text,channel,'own'+m.message_id)
+   if(!item)return send('Нужен текст от 1 до 3900 знаков. Отмена /menu')
+   s.own.unshift(item);reset();return preview(item)
+ }
+ const p=[...queue,...s.own].find(p=>p.id===s.edit)
  if(p&&m.text&&m.text.length<=3900&&!m.text.startsWith('/')){
  s.posts[p.id]={text:m.text,status:'Изменено'};delete s.edit;delete s.pending;delete s.confirm;save();return preview(p)
  }
@@ -78,14 +143,19 @@ async function handle(u){
  }
  await api('answerCallbackQuery',{callback_query_id:c.id}).catch(()=>{})
  const [act,id,digest]=(c.data||'').split(':')
+ if(act==='week')return week()
+ if(act==='stock')return stock(Number(id)||0)
+ if(act==='compose')return compose()
+ if(act==='pulse')return showPulse()
  const p=materials().find(p=>p.id===id)
  const confirmed=s.confirm===m.message_id&&s.pending===id+':'+digest
  delete s.pending;delete s.confirm;delete s.edit;save()
+ if(!p&&id?.startsWith('pulse'))return send('Сводка устарела. Новый срез /pulse')
  if(!p&&id?.startsWith('tour'))return send('Предложение устарело. Актуальные материалы в /menu')
  if(!p)return menu()
  if(act==='view'||digest!==hash(p)||['Отправлено','Сверить канал','Устарело'].includes(status(id)))return preview(p)
- if(act==='hold'){s.posts[id]={...s.posts[id],status:status(id)==='Отложено'?'Черновик':'Отложено'};return menu()}
- if(act==='edit'&&p.body.text&&!p.deal){s.edit=id;save();return send('Отправьте новый текст одним сообщением до 3900 знаков. Кнопка сохранится. Отмена /menu')}
+ if(act==='hold'){s.posts[id]={...s.posts[id],status:status(id)==='Отложено'?'Черновик':'Отложено'};return p.kind||p.snapshot?stock():menu()}
+ if(act==='edit'&&p.body.text&&!p.deal&&!p.snapshot){s.edit=id;save();return send('Отправьте новый текст одним сообщением до 3900 знаков. Отмена /menu')}
  if(act==='check')return preview(p,true)
  if(act!=='send'||!confirmed||Date.now()/1000-m.date>300)return preview(p)
  if(p.deal){
@@ -99,6 +169,10 @@ async function handle(u){
  }
  const rights=await api('getChatMember',{chat_id:channelId,user_id:me.id}).catch(()=>null)
  if(!rights?.can_post_messages)return send('Не удалось подтвердить право публикации в @moitravels. Ничего не отправлено. /menu')
+ if(p.snapshot){
+   const fresh=pulse(history,Date.now(),channel)
+   if(!fresh||fresh.id!==id||hash(fresh)!==digest)return send('Сводка обновилась. Проверьте /pulse заново.')
+ }
  s.posts[id]={...s.posts[id],status:'Сверить канал'};save()
  const {text,...fields}=body(p)
  const result=await (p.layout==='gallery-v1'?deliver(p,channelId):p.file?api('sendPhoto',{...fields,photo:p.file,caption:text}):api(p.method,body(p))).catch(()=>null)
