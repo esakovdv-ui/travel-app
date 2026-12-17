@@ -262,8 +262,14 @@
 }
 
 .searchRow {
-  padding: 0 0 16px;
   position: relative;
+}
+
+/* Отступ внутри содержимого позволяет строке сетки сжаться до 0. */
+.searchRow::after {
+  content: '';
+  display: block;
+  height: 16px;
 }
 
 /* ── Центр шапки: табы и компактный пилл в одном слоте ── */
