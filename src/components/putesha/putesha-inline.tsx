@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { CaretUp, Copy, PaperPlaneTilt, ShareNetwork, X } from '@phosphor-icons/react';
+import { ArrowUp, CaretDown, CaretUp, Copy, Headset, ShareNetwork, X } from '@phosphor-icons/react';
 import styles from './putesha-inline.module.css';
 import { requestChat } from './chat-api';
 import { LEGAL_DOCS } from '@/lib/constants';
@@ -311,7 +311,7 @@ export function PuteshaInline() {
   };
   const lastAssistant = messages.map(message => message.role).lastIndexOf('assistant');
   const selection = [...messages].reverse().find(m => m.role === 'assistant' && m.offers?.length) || messages[lastAssistant];
-  return <aside className={styles.widget} aria-label="Помощник Путеша">
+  return <aside data-open={open} className={styles.widget} aria-label="Помощник Путеша">
     <button id="putesha-entry" ref={entry} className={styles.entry} type="button"
       aria-label="Открыть переписку с Путешей" aria-controls="putesha-panel" aria-expanded={open}
       inert={open} onClick={() => setOpen(true)}>
@@ -321,9 +321,9 @@ export function PuteshaInline() {
       <span className={styles.expand}><CaretUp size={18} weight="bold" aria-hidden="true" /></span>
     </button>
     <section ref={panel} className={styles.panel} data-open={open} inert={!open} role="dialog" aria-modal="false" aria-label="Разговор с Путешей" id="putesha-panel">
-      <header className={styles.header}><div className={styles.identity}><AnimatedAvatar state={motion} active={open} onFinished={() => setMotion('idle')} /><div><strong>Путеша</strong><span role="status">{busy ? human ? 'Передаю сообщение…' : longWait ? 'Ответ задерживается…' : 'Готовлю ответ…' : human ? `В чате ${operator || 'менеджер'}` : 'Мои путешествия'}</span></div></div><div className={styles.actions}><button type="button" aria-label="Поделиться" title="Поделиться" disabled={busy || !selection} onClick={() => setPreview(selection)}><ShareNetwork size={21} /></button><button type="button" aria-label="Свернуть Путешу" onClick={close}><X size={23} /></button></div></header>
+      <header className={styles.header}><div className={styles.identity}><AnimatedAvatar state={motion} active={open} onFinished={() => setMotion('idle')} /><div><strong>Путеша</strong><span role="status">{busy ? human ? 'Передаю сообщение…' : longWait ? 'Ответ задерживается…' : 'Готовлю ответ…' : human ? `В чате ${operator || 'менеджер'}` : 'Мои путешествия'}</span></div></div><div className={styles.actions}><button type="button" aria-label="Поделиться" title="Поделиться" disabled={busy || !selection} onClick={() => setPreview(selection)}><ShareNetwork size={21} /></button><button type="button" aria-label="Свернуть Путешу" onClick={close}><CaretDown size={20} aria-hidden="true" /></button></div></header>
       <div className={styles.log} ref={log} aria-label="Переписка">
-        {!messages.length && !restoring && <div className={styles.welcome}><img src={`${assets}/idle.png`} alt="Путеша — ваш попутчик" /><h2>Куда отправимся?</h2><p>Расскажите, какую поездку задумали. Помогу разобраться с вариантами и найти тур или отель.</p><div className={styles.suggestions}>{['Хочу к морю', 'Помоги выбрать направление'].map(text => <button key={text} type="button" onClick={() => { setDraft(text); input.current?.focus(); }}>{text}</button>)}</div></div>}
+        {!messages.length && !restoring && <div className={styles.welcome}><h2>Куда отправимся?</h2><p>Расскажите, какую поездку задумали. Помогу разобраться с вариантами и найти тур или отель.</p><div className={styles.suggestions}>{['Хочу к морю', 'Помоги выбрать направление'].map(text => <button key={text} type="button" onClick={() => { setDraft(text); input.current?.focus(); }}>{text}</button>)}</div></div>}
         {restoring && <p className={styles.info} role="status">Открываю переписку…</p>}
         {messages.map((message, index) => <div key={index} ref={index === lastAssistant ? latest : undefined} className={message.role === 'user' ? styles.userTurn : styles.assistantTurn}><p className={message.role === 'user' ? styles.userMessage : styles.assistantMessage}>{message.text}</p>{message.offers?.length ? <div className={styles.offers}><small>Цены и наличие — на момент ответа</small>{message.offers.map((offer, offerIndex) => <TourCard key={offerIndex} offer={offer} />)}</div> : null}{message.role === 'assistant' && <CopyAnswer message={message} />}</div>)}
         {error && <div className={styles.error} role="alert">{error}{!messages.length && <button type="button" onClick={() => void restore()}>Повторить загрузку</button>}</div>}
@@ -335,11 +335,11 @@ export function PuteshaInline() {
         <label className={styles.consent}><input type="checkbox" required checked={consent} onChange={event => setConsent(event.target.checked)} /><span>Даю <a href={LEGAL_DOCS.personalData.url} target="_blank" rel="noopener noreferrer">согласие на обработку персональных данных</a> и принимаю <a href={LEGAL_DOCS.privacy.url} target="_blank" rel="noopener noreferrer">политику конфиденциальности</a> для обратного звонка.</span></label>
         <div><button type="submit" disabled={!consent || callbackBusy}>{callbackBusy ? 'Отправляем…' : 'Заказать звонок'}</button><button type="button" disabled={callbackBusy} onClick={() => setCallbackOpen(false)}>Отмена</button></div>
       </form>}
-      <div className={styles.service}>{callbackSent ? <span role="status">Заявка на звонок передана менеджеру</span> : <button type="button" onClick={() => setCallbackOpen(value => !value)}>{human ? 'Заказать звонок' : 'Связаться с менеджером'}</button>}</div>
+      <div className={styles.service}>{callbackSent ? <span role="status">Заявка на звонок передана менеджеру</span> : <button type="button" onClick={() => setCallbackOpen(value => !value)}><Headset size={16} aria-hidden="true" />{human ? 'Заказать звонок' : 'Связаться с менеджером'}</button>}</div>
       <form className={styles.composer} onSubmit={event => { event.preventDefault(); void send(); }}>
         <label className={styles.srOnly} htmlFor="putesha-question">Сообщение Путеше</label>
         <textarea id="putesha-question" ref={input} rows={1} value={draft} maxLength={1500} placeholder={human ? `Сообщение ${operator || 'менеджеру'}…` : messages.length ? 'Уточнить пожелания…' : 'Куда хотите поехать?'} onChange={event => setDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send(); } }} />
-        <button className={styles.send} type="submit" aria-label={busy ? 'Путеша готовит ответ' : 'Отправить сообщение'} title="Отправить" disabled={busy || restoring || !draft.trim()}><PaperPlaneTilt size={21} weight="fill" aria-hidden="true" /></button>
+        <button className={styles.send} type="submit" aria-label={busy ? 'Путеша готовит ответ' : 'Отправить сообщение'} title="Отправить" disabled={busy || restoring || !draft.trim()}><ArrowUp size={20} weight="bold" aria-hidden="true" /></button>
       </form>
     </section>
   </aside>;
