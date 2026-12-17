@@ -90,7 +90,7 @@ async function framed(source){
  return sharp(buf)
 }
 async function compose(d,source){
- const label=d.city.replace(' (город)','')+', '+d.q.name
+ const label=d.q.stay?d.q.name+' · Даты решают':d.city.replace(' (город)','')+', '+d.q.name
  const drop=d.changes?.filter(x=>x.pct>=5).sort((a,b)=>b.pct-a.pct)[0]
  const overlay=`<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080">
  <defs><linearGradient id="shade" x2="0" y2="1">
@@ -104,8 +104,8 @@ async function compose(d,source){
  <rect y="454" width="1080" height="262" fill="url(#shade)"/>
  ${mark()}
  ${text(dates(d.q),54,812,60,680,blue,head)}
- ${text('7 ночей',1024,812,50,235,red,head,true)}
- ${text('Перелёт из Москвы   ·   Всё включено',54,893,49,978)}
+ ${text(d.q.stay?'2 ночи':'7 ночей',1024,812,50,235,red,head,true)}
+ ${text(d.q.stay?'Без питания   ·   Дорога отдельно':'Перелёт из Москвы   ·   Всё включено',54,893,49,978)}
  <rect x="55" y="944" width="970" height="2" fill="#bbc0c9"/>
  ${hotelRow(d)}
  </svg>`

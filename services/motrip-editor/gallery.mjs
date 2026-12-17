@@ -1,14 +1,15 @@
 export function hotelURL(d,id){
  if(!Number.isSafeInteger(d.id)||!d.link?.startsWith('/hotels/'+d.id+'-')||!/^\/hotels\/\d+-[\w-]+$/.test(d.link))throw Error('Invalid hotel link')
- const params=new URLSearchParams({start_date:d.q.start,nights:'7',adults:'2',...(d.q.pair?{kids:'0'}:{kids:'1',kids_ages:'7'}),
-   search_type:'package',from:'Moscow-RU',utm_source:'telegram',utm_medium:'organic',utm_campaign:d.q.pair?'pair':'family',utm_content:id})
+ const params=new URLSearchParams({start_date:d.q.start,nights:d.q.stay?'2':'7',adults:'2',...(d.q.pair?{kids:'0'}:{kids:'1',kids_ages:'7'}),
+   search_type:d.q.stay?'hotel':'package',from:d.q.stay?'Any-RU':'Moscow-RU',utm_source:'telegram',utm_medium:'organic',utm_campaign:d.q.stay?'dates_test':d.q.pair?'pair':'family',utm_content:id})
  return 'https://mytrip.mosgortur.ru'+d.link+'?'+params
 }
 export function gallery(html,d,order=[]){
  const {HOTEL,SEARCH_PARAMS:p}=JSON.parse(html.split('window.HOTEL_DATA=')[1].split(';window.SEARCH_PARAMS=')[0])
- if(HOTEL.id!==d.id||p.start_date!==d.q.start||p.nights.from!==7||p.nights.to!==7||
+ const nights=d.q.stay?2:7
+ if(HOTEL.id!==d.id||p.start_date!==d.q.start||p.nights.from!==nights||p.nights.to!==nights||
     p.adults!==2||p.kids.count!==(d.q.pair?0:1)||p.kids.ages.length!==p.kids.count||(!d.q.pair&&Number(p.kids.ages[0])!==7)||
-    p.from.city.name_en!=='Moscow'||p.search_type!=='package')throw Error('Wrong hotel search')
+    (d.q.stay?p.search_type!=='hotel':p.from.city.name_en!=='Moscow'||p.search_type!=='package'))throw Error('Wrong hotel search')
  const raw=html.match(/<script[^>]*data-component-name="Hotels"[^>]*>(.*?)<\/script>/s)
  if(!raw)return []
  const h=JSON.parse(raw[1]).hotel

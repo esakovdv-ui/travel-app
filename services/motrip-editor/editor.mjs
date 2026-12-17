@@ -1,9 +1,10 @@
+import {cities,comparison,roundup,maxCopy,monday,offers,shortlist,unchanged} from './windows.mjs'
 import {issue} from './writer.mjs'
 import {readChannel,mergeStats,analyze} from './audience.mjs'
 import {collect,build,due,feeds} from './radar.mjs'
 import {plan,pulse,custom,short} from './desk.mjs'
 import {targets,eligible,record,identity} from './history.mjs'
-import {attach,deliver} from './photos.mjs'
+import {attach,deliver,curated} from './photos.mjs'
 import {moscow,search,pick,draft,valid,expire} from './deals.mjs'
 import fs from 'node:fs'
 import {createHash} from 'node:crypto'
@@ -28,13 +29,14 @@ s.tours ??= []
 s.own ??= []
 s.radar ??= []
 s.aiDrafts ??= []
+s.windows ??= []
 const prices=dir+'prices.json'
 const history=fs.existsSync(prices)?JSON.parse(fs.readFileSync(prices)):{}
 function persistPrices(){
  fs.writeFileSync(prices+'.tmp',JSON.stringify(history),{mode:0o600})
  fs.renameSync(prices+'.tmp',prices)
 }
-const materials=()=>[...s.tours.filter(p=>Date.now()-p.created<expire),...activeAI(),...activeNews(),...s.own,...queue,pulse(history,Date.now(),channel)].filter(Boolean)
+const materials=()=>[...s.tours.filter(p=>Date.now()-p.created<expire),...activeAI(),...activeNews(),...windows(),...groups(),...s.own,...queue,pulse(history,Date.now(),channel)].filter(Boolean)
 const send=(text,rows=[])=>api('sendMessage',{chat_id:s.owner,text,...(rows.length?{reply_markup:{inline_keyboard:rows}}:{})})
 const button=(text,callback_data)=>({text,callback_data})
 const status=id=>s.posts[id]?.status||'Черновик'
@@ -76,9 +78,17 @@ async function writing(){
   (items.length?'\n\nОткройте текст для правки или согласования.':'\n\nСвежих текстов пока нет.'),[
   ...items.map(p=>view(p)),[button('Отклик','stats'),button('Меню','list')]])
 }
+function pilotReport(){
+ const messages=[...new Set(Object.entries(s.posts).filter(([id,p])=>id.startsWith('dates')&&p.status==='Отправлено').map(([,p])=>p.message))]
+ const lines=messages.slice(-3).map(id=>{
+   const first=metrics.posts?.[id]?.first
+   return 'https://t.me/moitravels/'+id+' · '+(first?first.views+' просм., реакций '+first.reactions:'нет замера за первые сутки')
+ })
+ return ['Даты решают · опубликовано '+messages.length,...lines,'Один выпуск с несколькими отелями считается один раз. Переходы и брони проверяются отдельно.'].join('\n')
+}
 async function report(){
  reset()
- return api('sendMessage',{chat_id:s.owner,text:analyze(metrics,Date.now()).text,link_preview_options:{is_disabled:true},
+ return api('sendMessage',{chat_id:s.owner,text:pilotReport()+'\n\n'+analyze(metrics,Date.now()).text,link_preview_options:{is_disabled:true},
   reply_markup:{inline_keyboard:[[button('Черновики ИИ','writing'),button('Меню','list')]]}})
 }
 let receiving=false
@@ -98,7 +108,7 @@ async function receive(){
    const summary=posts.map(p=>p.body.text).join('\n\n———\n\n')
    const intro='✍ Мои путешествия · на согласование\n\n'
    await api('sendMessage',{chat_id:s.owner,text:intro+(summary.length<=3950?summary:posts.map(p=>p.title).join('\n')),
-     link_preview_options:{is_disabled:true},reply_markup:{inline_keyboard:[...posts.map(p=>view(p)),[button('Отклик','stats')]]}})
+     link_preview_options:{is_disabled:true},reply_markup:{inline_keyboard:[...posts.map(p=>view(p)),[button('Сегодня','today'),button('Даты решают','windows')],[button('Отклик','stats')]]}})
    s.aiDelivered=day;save()
    console.log('Private AI review delivered',day,posts.length)
  }finally{receiving=false}
@@ -160,10 +170,66 @@ async function checkNews(){
  }catch{console.error('News check or review notification failed')}
  finally{notifying=false}
 }
+const windows=()=>s.windows.filter(p=>Date.now()<p.until)
+function groups(){
+ return Object.keys(cities).map(city=>roundup(windows().filter(p=>p.deal.q.city===city&&ready(p)),channel)).filter(Boolean)
+}
+function ready(p){
+ return !['Отложено','Отправлено','Сверить канал','Устарело'].includes(status(p.id))
+}
+const dateRow=p=>[button(p.deal.q.name+' · '+p.deal.hotel.slice(0,24)+' · '+p.deal.price.toLocaleString('ru-RU')+' ₽ · '+status(p.id),'view:'+p.id)]
+async function today(){
+ reset()
+ const items=materials().filter(ready)
+ const fresh=items.filter(p=>p.ai||p.deal||p.snapshot||p.radar)
+ const planned=plan(items,s,Date.now())[0]
+ const rows=planned?[view(items.find(p=>p.id===planned[1]),'План · ')]:[]
+ for(const p of fresh.filter(p=>!p.window))rows.push(view(p))
+ const picks=fresh.filter(p=>p.window)
+ for(const g of groups().filter(ready))rows.push(view(g))
+ if(picks.length)rows.push(...picks.slice(0,3).map(dateRow))
+ rows.push([button('Даты решают','windows'),button('План недели','week')],[button('Отклик','stats'),button('Меню','list')])
+ const pending=Object.values(s.posts).filter(x=>x.status==='Сверить канал').length
+ return send('Сегодня · '+short(moscow().slice(0,10))+' мск\n\nТексты ИИ — '+fresh.filter(p=>p.ai).length+
+  ' · Новости — '+fresh.filter(p=>p.radar).length+'\nТуры — '+fresh.filter(p=>p.deal&&!p.window).length+' · Варианты дат — '+picks.length+
+  '\n\nВыберите один материал. Проверьте факты и условия, откройте публикацию и подтвердите её отдельно. Даты в плане рекомендательные.'+
+  (pending?'\n\nСверьте с каналом неподтверждённые отправки — '+pending+'. Повтор заблокирован.':''),rows)
+}
+async function dateMenu(message=''){
+ reset()
+ const rows=[...groups().map(p=>view(p)),...windows().map(dateRow)]
+ for(const [code,[,name]] of Object.entries(cities))rows.push([button('Сравнить · '+name,'compareDates:'+code)])
+ rows.push([button('Сегодня','today'),button('Меню','list')])
+ return send('Даты решают · отели на двоих\n\nДве ночи в одном отеле, без питания. Сравниваем ближайший понедельник с пятницей той же недели. До заезда минимум два календарных дня при поиске. Разница от 15%.\n\n'+
+  (message||'Выберите город. Можно выпустить подборку или открыть один отель с фотографиями. Подборка хранится сутки.')+'\n\nMAX — только текст для копирования.',rows)
+}
+let comparing=false
+async function refreshCity(city,notify=true){
+ if(!Object.hasOwn(cities,city))return
+ if(comparing)return notify?send('Сравнение уже идёт. Результат появится в /dates.'):null
+ comparing=true
+ try{
+  const start=monday(Date.now())
+  const rows=await offers(city,start)
+  const now=Date.now()
+  const candidates=shortlist(rows.filter(d=>!s.publishedWindows?.[d.id+'_'+start]),curated)
+  const next=candidates.map(d=>comparison(d,now,channel))
+  const previous=windows().filter(p=>p.deal.q.city!==city)
+  s.windows=[...next,...previous]
+  console.log('Date candidates',city,rows.length,'selected',next.length)
+  save()
+  if(notify)await dateMenu(cities[city][1]+' · '+short(start)+' и '+short(new Date(Date.parse(start)+4*expire).toISOString().slice(0,10))+
+   '\nПодходящих вариантов — '+rows.length+'. В подборке — '+next.length+'. '+(next.length?'Сначала доступный вариант, затем альтернативы.':'Новых предложений нет.'))
+ }catch{
+  console.error('Stay comparison failed',city)
+  if(notify)await send('Не удалось получить обе выдачи. Проверьте /dates позже.')
+ }finally{comparing=false}
+}
 async function menu(){
  reset()
- const current=materials().filter(p=>!p.ai&&!p.radar&&!p.kind&&!p.snapshot)
- return send('Мои путешествия · редакция\n\n/news — новости и конкуренты\n/week — план на семь дней\n/stock — все тексты и опросы\n/pulse — сводка цен за сегодня\n/draft — добавить свой текст\n\nПубликация только после двух нажатий.',[
+ const current=materials().filter(p=>!p.window&&!p.group&&!p.ai&&!p.radar&&!p.kind&&!p.snapshot)
+ return send('Мои путешествия · редакция\n\n/today — выпуск дня\n/dates — сравнение дат\n/news — новости и конкуренты\n/week — план на семь дней\n/stock — все тексты и опросы\n/pulse — сводка цен за сегодня\n/draft — добавить свой текст\n\nПубликация только после двух нажатий.',[
+ [button('Сегодня','today'),button('Даты решают','windows')],
  [button('✍ Тексты ИИ','writing'),button('📈 Отклик','stats')],
  [button('🗞 Новости и конкуренты','news')],
  [button('📅 План недели','week'),button('📚 Запас','stock:0')],
@@ -180,7 +246,8 @@ async function week(){
  if(activeNews().length)rows.push([button('🗞 Новости и конкуренты','news')])
  const fresh=live()
  if(fresh)rows.push([button('📊 Срез цен за сегодня','pulse')])
- for(const p of items.filter(p=>p.deal&&momentReady(p)))rows.push(view(p))
+ rows.push([button('Даты решают','windows'),button('Сегодня','today')])
+ for(const p of items.filter(p=>p.deal&&!p.window&&momentReady(p)))rows.push(view(p))
  rows.push([button('Запас','stock:0'),button('В меню','list')])
  return send('📅 План на семь дней · Москва\n\n'+slots.length+' из 7 тем готово. Даты рекомендованные. Туры и сводка идут отдельно, пока данные свежие.\n\nВыберите материал для просмотра.',rows)
 }
@@ -207,21 +274,25 @@ async function showPulse(){
  return preview(p)
 }
 async function preview(p,confirm=false){
- if(p.layout==='gallery-v1'&&!p.files&&!p.buffers&&!await attach(p))return send('Фото временно недоступны. Откройте /menu позже.')
+ if((p.window||p.layout==='gallery-v1')&&!p.files&&!p.buffers&&!await attach(p))return send('Фото временно недоступны. Откройте /menu позже.')
  const b=body(p),key=p.id+':'+hash(p)
  const rows=[...(b.reply_markup?.inline_keyboard||[])]
  const locked=['Отправлено','Сверить канал','Устарело'].includes(status(p.id))
  if(!locked){
  if(confirm)rows.push([button('Да, отправить в @moitravels','send:'+key)])
- else rows.push([button('Опубликовать…','check:'+key),button(status(p.id)==='Отложено'?'Вернуть':'Отложить','hold:'+key)])
- if(!confirm&&b.text&&!p.deal&&!p.snapshot)rows.push([button('Изменить текст','edit:'+key)])
+ else rows.push([button(p.window||p.group?'Условия проверены · далее':'Опубликовать…','check:'+key),button(status(p.id)==='Отложено'?'Вернуть':'Отложить','hold:'+key)])
+ if(!confirm&&b.text&&!p.deal&&!p.group&&!p.snapshot)rows.push([button('Изменить текст','edit:'+key)])
  }
- rows.push([button('План','week'),button('Запас','stock:0'),button('Меню','list')])
+ if((p.window||p.group)&&!confirm)rows.push([button('Текст для MAX','max:'+key),button('К подборке','windows')])
+ rows.push([button('Сегодня','today'),button('План','week'),button('Меню','list')])
  const content=b.text||[b.question,...b.options.map(o=>'• '+o.text)].join('\n')
  const caption=(p.note||'')+(confirm?'Подтвердите публикацию в @moitravels\n\n':'')+content
- if(p.deal&&caption.length>1024)throw Error('Caption too long')
+ if(p.deal&&content.length>1024)throw Error('Caption too long')
  let msg
- if(p.radar||p.ai){
+ if(p.group){
+   await api('sendMessage',{...b,chat_id:s.owner})
+   msg=await send(confirm?'Подтвердите публикацию подборки в @moitravels':p.note.split('——')[0],rows)
+ }else if(p.radar||p.ai){
    const text=(confirm?'Подтвердите публикацию в @moitravels\n\n':'')+content
    if(!confirm)rows.push([p.ai?button('К текстам ИИ','writing'):button('К обзору','news')])
    msg=await api('sendMessage',{chat_id:s.owner,text:!confirm&&caption.length<=4096?caption:text,link_preview_options:{is_disabled:true},reply_markup:{inline_keyboard:rows}})
@@ -246,6 +317,8 @@ async function handle(u){
    return send(s.paused?'Поиск туров и сбор новостей приостановлены. Включить /resume':'Поиск туров включён. Новости — /news')
  }
  if(m.text==='/start'||m.text==='/menu')return menu()
+ if(m.text==='/today')return today()
+ if(m.text==='/dates')return dateMenu()
  if(m.text==='/ai')return writing()
  if(m.text==='/stats')return report()
  if(m.text==='/ai_off'||m.text==='/ai_on'){
@@ -274,6 +347,13 @@ async function handle(u){
  }
  await api('answerCallbackQuery',{callback_query_id:c.id}).catch(()=>{})
  const [act,id,digest]=(c.data||'').split(':')
+ if(act==='today')return today()
+ if(act==='windows')return dateMenu()
+ if(act==='compareDates'&&Object.hasOwn(cities,id)){
+   reset()
+   await send('Сверяю будни и выходные. Подборка придёт в этот чат.')
+   return refreshCity(id)
+ }
  if(act==='stats')return report()
  if(act==='writing')return writing()
  if(act==='news')return overview()
@@ -284,17 +364,35 @@ async function handle(u){
  const p=materials().find(p=>p.id===id)
  const confirmed=s.confirm===m.message_id&&s.pending===id+':'+digest
  delete s.pending;delete s.confirm;delete s.edit;save()
+ if(!p&&id?.startsWith('dates'))return send('Подборка обновилась или устарела. /dates')
  if(!p&&id?.startsWith('ai'))return send('Срок черновика истёк. /ai')
  if(!p&&id?.startsWith('rad'))return send('Срок черновика истёк. Свежие темы /news')
  if(!p&&id?.startsWith('pulse'))return send('Сводка устарела. Новый срез /pulse')
  if(!p&&id?.startsWith('tour'))return send('Предложение устарело. Актуальные материалы в /menu')
  if(!p)return menu()
+ if(act==='max'&&(p.window||p.group)&&digest===hash(p)&&status(id)!=='Устарело'){
+   await send('Текст для MAX придёт отдельно. Перед размещением заново проверьте обе цены.')
+   return api('sendMessage',{chat_id:s.owner,text:maxCopy(p),link_preview_options:{is_disabled:true}})
+ }
  if(act==='view'||digest!==hash(p)||['Отправлено','Сверить канал','Устарело'].includes(status(id)))return preview(p)
- if(act==='hold'){s.posts[id]={...s.posts[id],status:status(id)==='Отложено'?'Черновик':'Отложено'};return p.ai?writing():p.radar?overview():p.kind||p.snapshot?stock():menu()}
- if(act==='edit'&&p.body.text&&!p.deal&&!p.snapshot){s.edit=id;save();return send('Отправьте новый текст одним сообщением до 3900 знаков. Отмена /menu')}
+ if(act==='hold'){s.posts[id]={...s.posts[id],status:status(id)==='Отложено'?'Черновик':'Отложено'};return p.window||p.group?dateMenu():p.ai?writing():p.radar?overview():p.kind||p.snapshot?stock():menu()}
+ if(act==='edit'&&p.body.text&&!p.deal&&!p.group&&!p.snapshot){s.edit=id;save();return send('Отправьте новый текст одним сообщением до 3900 знаков. Отмена /menu')}
  if(act==='check')return preview(p,true)
  if(act!=='send'||!confirmed||Date.now()/1000-m.date>300)return preview(p)
- if(p.deal){
+ const selected=p.group?windows().filter(item=>p.parts.includes(item.id)):p.window?[p]:[]
+ if(p.window||p.group){
+   if(p.window&&!p.files)return preview(p)
+   if(!selected.length||(p.group&&selected.length!==p.parts.length))return send('Подборка устарела. /dates')
+   const q=selected[0].deal.q
+   const rows=await offers(q.city,q.start).catch(()=>null)
+   if(!rows)return send('Не удалось проверить обе цены. Публикации не было. /dates')
+   const bad=selected.filter(item=>!unchanged(item,rows,Date.now())||s.publishedWindows?.[item.deal.id+'_'+q.start])
+   if(bad.length){
+     for(const item of bad)s.posts[item.id]={status:'Устарело'}
+     save()
+     return send('Условия изменились или материал уже опубликован. Весь выпуск остановлен. Обновите /dates')
+   }
+ }else if(p.deal){
    if(p.layout==='gallery-v1'&&!p.files)return preview(p)
    const rows=await search(p.deal.q,true).catch(()=>null)
    if(!rows)return send('Поиск не завершился. Публикации не было. Попробуйте позже через /menu')
@@ -305,15 +403,21 @@ async function handle(u){
  }
  const rights=await api('getChatMember',{chat_id:channelId,user_id:me.id}).catch(()=>null)
  if(!rights?.can_post_messages)return send('Не удалось подтвердить право публикации в @moitravels. Ничего не отправлено. /menu')
- if((p.ai||p.radar)&&Date.now()>=p.until)return send('Срок черновика истёк. /menu')
+ if((p.ai||p.radar||p.window||p.group)&&Date.now()>=p.until)return send('Срок черновика истёк. /menu')
  if(p.snapshot){
    const fresh=pulse(history,Date.now(),channel)
    if(!fresh||fresh.id!==id||hash(fresh)!==digest)return send('Сводка обновилась. Проверьте /pulse заново.')
+ }
+ for(const item of selected){
+   s.publishedWindows??={}
+   s.publishedWindows[item.deal.id+'_'+item.deal.q.start]=id
+   s.posts[item.id]={status:'Сверить канал'}
  }
  s.posts[id]={...s.posts[id],status:'Сверить канал'};save()
  const {text,...fields}=body(p)
  const result=await (p.layout==='gallery-v1'?deliver(p,channelId):p.file?api('sendPhoto',{...fields,photo:p.file,caption:text}):api(p.method,body(p))).catch(()=>null)
  if(!result)return send('Нет подтверждения от Telegram. Проверьте канал вручную. Повтор заблокирован.')
+ for(const item of selected)s.posts[item.id]={status:'Отправлено',message:result.message_id}
  s.posts[id].status='Отправлено';s.posts[id].message=result.message_id;save()
  return send('Опубликовано https://t.me/moitravels/'+result.message_id+'\n/menu')
 }
@@ -398,6 +502,14 @@ async function tick(){
 }
 const runSearch=()=>tick().catch(()=>console.error('Search or private delivery failed'))
 setInterval(runSearch,60000)
+// Optional, single-use pilot seed. Never send a message on startup.
+if(!s.paused&&!s.windowSeed&&fs.existsSync(dir+'pilot-city.json')){
+ const {city,day}=JSON.parse(fs.readFileSync(dir+'pilot-city.json'))
+ if(day===moscow().slice(0,10)&&Object.hasOwn(cities,city)){
+   s.windowSeed=day;save()
+   refreshCity(city,false).catch(()=>console.error('Pilot selection failed'))
+ }
+}
 const refreshDesk=()=>{
  receive().catch(()=>console.error('Private AI delivery failed'))
  measure().catch(()=>console.error('Counters failed'))

@@ -4,6 +4,7 @@ import {loadGallery} from './gallery.mjs'
 import {api} from './api.mjs'
 const config=new URL('./gallery-order.json',import.meta.url)
 const orders=fs.existsSync(config)?JSON.parse(fs.readFileSync(config)):{}
+export const curated=Object.keys(orders).map(Number)
 export async function attach(post){
  const d=post.deal
  d.photos=d.photos||photoURLs(d)
