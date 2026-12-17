@@ -124,17 +124,6 @@
   border-radius: 14px;
 }
 
-.thematicListingImagePlaceholder {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  color: var(--c-text-muted);
-  font-size: 14px;
-  background: linear-gradient(135deg, rgba(12,36,97,0.08), rgba(12,36,97,0.03));
-}
-
 .thematicListingBody {
   display: flex;
   flex-direction: column;

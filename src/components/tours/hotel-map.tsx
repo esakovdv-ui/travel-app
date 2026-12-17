@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { HotelPhoto } from './hotel-photo';
 import { hasCoordinates, type HotelData } from './hotel-card';
 import { buildWlHotelUrl, type WlSearchContext } from '@/lib/wl-link';
 import styles from './hotel-map.module.css';
@@ -92,18 +93,11 @@ function FitBounds({ hotels }: { hotels: HotelData[] }) {
 }
 
 function HotelPopupContent({ h, wlBaseUrl, wl }: { h: HotelData; wlBaseUrl: string; wl?: WlSearchContext }) {
-  const image = h.hotel.images?.[0]?.x500;
   const price = h.min_price?.toLocaleString('ru-RU');
 
   return (
     <div style={{ width: 240, fontFamily: "-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" }}>
-      {image && (
-        <img
-          src={image}
-          alt={h.hotel.name}
-          style={{ width: '100%', height: 140, objectFit: 'cover', display: 'block' }}
-        />
-      )}
+      <HotelPhoto hotel={h.hotel} className={styles.popupPhoto} loading="eager" />
       <div style={{ padding: '12px 14px 14px' }}>
         <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 3, color: '#1a1a1a', lineHeight: 1.3 }}>
           {h.hotel.name}

@@ -1,4 +1,5 @@
 'use client';
+import { HotelPhoto } from './hotel-photo';
 import { MapPinIcon } from '@/components/icons';
 import styles from './hotel-card.module.css';
 import { buildWlHotelUrl, type WlSearchContext } from '@/lib/wl-link';
@@ -117,15 +118,7 @@ export function HotelCard({
     >
       {/* ── Фото ── */}
       <div className={styles.imageWrap}>
-        {h.hotel.images?.[0]?.x500
-          ? <img
-              src={h.hotel.images[0].x500}
-              alt={h.hotel.name}
-              className={styles.image}
-              loading="lazy"
-            />
-          : <div className={styles.imagePlaceholder}>🏨</div>
-        }
+        <HotelPhoto hotel={h.hotel} className={styles.image} />
 
         {/* Верх: бейджи + звёзды */}
         <div className={styles.imageTop}>
