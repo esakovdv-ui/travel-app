@@ -52,7 +52,7 @@ export function rank(q,data,all=false) {
 }
 
 export function pick(rows,history,now) {
-  return rows.filter(x=>!history.some(y=>y.deal.id===x.id && now-y.created<7*day))
+  return rows.filter(x=>!history.some(y=>y.deal.id===x.id && now-y.created<7*expire))
     .sort(compare)[0]
 }
 export function draft(deal,now,channel) {
