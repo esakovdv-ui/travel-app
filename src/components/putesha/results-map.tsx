@@ -22,6 +22,15 @@ export default function ResultsMap({ offers, points, current, select, render }: 
   const indices = Object.keys(points).map(Number);
   handler.current = select;
   useEffect(() => {
+    if (!failed) return;
+    const reconnect = () => {
+      fail(false);
+      retry((n) => n + 1);
+    };
+    window.addEventListener('online', reconnect);
+    return () => window.removeEventListener('online', reconnect);
+  }, [failed]);
+  useEffect(() => {
     selected.current = current;
     update.current();
   }, [current]);
@@ -42,14 +51,7 @@ export default function ResultsMap({ offers, points, current, select, render }: 
       fail(true);
       return;
     }
-    const started = Date.now();
     loadYandexMaps(key)
-      .catch(async (error) => {
-        if (stopped || Date.now() - started > 5000) throw error;
-        await new Promise((resolve) => setTimeout(resolve, 600));
-        if (stopped) throw error;
-        return loadYandexMaps(key);
-      })
       .then((api) => {
         if (stopped) return;
         const coords = Object.values(points);
