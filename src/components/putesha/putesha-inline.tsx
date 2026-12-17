@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { ClockCounterClockwise, ShareNetwork, X } from '@phosphor-icons/react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ClockCounterClockwise, PaperPlaneTilt, ShareNetwork, X } from '@phosphor-icons/react';
 import styles from './putesha-inline.module.css';
 
 type Leg = { direct?: boolean; flightNo?: string; airline?: { name?: string }; origin?: { code?: string }; destination?: { code?: string }; departure?: string; arrival?: string };
@@ -74,6 +74,22 @@ export function PuteshaInline() {
   const entry = useRef<HTMLTextAreaElement>(null);
   const locked = useRef(false);
   const latest = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const resize = () => {
+      for (const element of [entry.current, input.current]) {
+        if (!element || !element.getClientRects().length) continue;
+        element.style.height = 'auto';
+        const style = window.getComputedStyle(element);
+        const maximum = parseFloat(style.maxHeight) || 148;
+        const minimum = parseFloat(style.minHeight) || 44;
+        element.style.height = `${Math.min(maximum, Math.max(minimum, element.scrollHeight))}px`;
+        element.style.overflowY = element.scrollHeight > maximum ? 'auto' : 'hidden';
+      }
+    };
+    resize();
+    window.addEventListener('resize', resize);
+    return () => window.removeEventListener('resize', resize);
+  }, [draft, open]);
   const restore = async () => {
     setRestoring(true); setError('');
     try { const result = await api({ action: 'history' }); setMessages(result.messages || []); }
@@ -121,7 +137,7 @@ export function PuteshaInline() {
     {inline && <button className={styles.intro} type="button" onClick={() => setOpen(true)} aria-label="Открыть переписку с Путешей"><Avatar /><span><strong>Путеша</strong><small>Ваш попутчик</small></span></button>}
     <label className={styles.srOnly} htmlFor={inline ? 'putesha-entry' : 'putesha-question'}>Сообщение Путеше</label>
     <textarea id={inline ? 'putesha-entry' : 'putesha-question'} ref={inline ? entry : input} rows={1} value={draft} maxLength={1500} placeholder={inline ? 'Куда хотите поехать?' : 'Уточнить пожелания…'} onChange={event => setDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send(); } }} />
-    <button className={styles.send} type="submit" disabled={busy || restoring || !draft.trim()}>{busy ? 'Ищу…' : 'Отправить'}</button>
+    <button className={styles.send} type="submit" aria-label={busy ? 'Путеша готовит ответ' : 'Отправить сообщение'} title="Отправить" disabled={busy || restoring || !draft.trim()}><PaperPlaneTilt size={21} weight="fill" aria-hidden="true" /></button>
   </form>;
   const lastAssistant = messages.map(message => message.role).lastIndexOf('assistant');
   return <aside className={styles.widget} aria-label="Помощник Путеша">
