@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowUp, CaretDown, CaretUp, Copy, Headset, ShareNetwork, X } from '@phosphor-icons/react';
+import { TurnProgress } from './turn-progress';
 import styles from './putesha-inline.module.css';
 import { requestChat } from './chat-api';
 import { LEGAL_DOCS } from '@/lib/constants';
@@ -10,7 +11,7 @@ type Leg = { direct?: boolean; flightNo?: string; airline?: { name?: string }; o
 type Offer = { name: string; city?: string; image?: string; stars?: number; rating?: number; date?: string; nights?: number; meal?: string; price: number; searchType?: string; url?: string; travelers?: { adults: number; kidsAges?: number[] }; flightProof?: { outbound: Leg; inbound: Leg; verifiedAt: string } };
 type Message = { role: 'user' | 'assistant'; text: string; offers?: Offer[] };
 type Reply = { human?: boolean; operator?: string; version?: string; callbackSent?: boolean; paused?: boolean; status?: string; messages?: Message[]; answer?: string; offers?: Offer[]; searched?: boolean; url?: string; error?: string };
-type Motion = 'idle' | 'busy' | 'done' | 'error';
+type Motion = 'idle' | 'done';
 const assets = '/putesha-preview';
 const meals: Record<string, string> = { RO: 'Без питания', BB: 'Завтраки', HB: 'Завтрак и ужин', FB: 'Трёхразовое питание', AI: 'Всё включено', UAI: 'Ультра всё включено' };
 const date = (value?: string) => value ? new Date(`${value.slice(0, 10)}T12:00:00`).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
@@ -27,21 +28,24 @@ function AnimatedAvatar({ state, active, onFinished }: { state: Motion; active: 
     update(); media.addEventListener('change', update);
     return () => media.removeEventListener('change', update);
   }, []);
+  const play = active && !reduced && state === 'done';
   useEffect(() => {
     const element = video.current;
-    if (!element || !active || reduced) { element?.pause(); return; }
-    if (state === 'error' || state === 'idle') { element.pause(); element.currentTime = 0; return; }
-    element.currentTime = state === 'done' ? 4.9 : 0;
-    void element.play().catch(() => {});
-  }, [state, reduced, active]);
-  useEffect(() => {
-    const stop = () => { if (document.hidden) video.current?.pause(); else if (active && !reduced && state === 'busy') void video.current?.play().catch(() => {}); };
-    document.addEventListener('visibilitychange', stop);
-    return () => document.removeEventListener('visibilitychange', stop);
-  }, [state, reduced, active]);
+    if (!element || !play) return;
+    const sync = () => {
+      if (document.hidden) element.pause();
+      else void element.play().catch(() => { element.hidden = true; });
+    };
+    element.currentTime = 4.9;
+    sync();
+    document.addEventListener('visibilitychange', sync);
+    return () => { element.pause(); document.removeEventListener('visibilitychange', sync); };
+  }, [play]);
   return <span className={styles.animatedAvatar}>
-    {reduced ? <img src={`${assets}/idle.png`} alt="" /> : <video ref={video} muted playsInline preload="auto" poster={`${assets}/idle.png`} aria-label={state === 'done' ? 'Путеша показывает класс' : state === 'busy' ? 'Путеша ищет за ноутбуком' : 'Путеша'} onEnded={() => { if (state === 'done') onFinished(); }} onTimeUpdate={() => { const element = video.current; if (element && state === 'busy' && element.currentTime >= 4.7) element.currentTime = 1.65; }}><source src={`${assets}/search.mp4`} type="video/mp4" /></video>}
-    <span className={styles.laptop} data-visible={state === 'busy'} aria-hidden="true"><svg viewBox="0 0 36 24" fill="none"><rect x="6" y="2" width="24" height="16" rx="2" fill="#0c2461" stroke="#faf7f1" strokeWidth="1.5" /><path d="M2 19h32l-3 4H5z" fill="#0c2461" stroke="#faf7f1" strokeWidth="1" /><circle cx="18" cy="10" r="2" fill="#f4a102" /></svg></span>
+    <img src={`${assets}/idle.png`} alt="" />
+    {play && <video ref={video} muted playsInline hidden src={`${assets}/search.mp4`}
+      onPlaying={e => { e.currentTarget.hidden = false; }} onEnded={onFinished} onError={onFinished}
+      aria-label="Путеша показывает класс" />}
   </span>;
 }
 function TourCard({ offer }: { offer: Offer }) {
@@ -225,7 +229,7 @@ export function PuteshaInline() {
       const minimum = parseFloat(style.minHeight) || 44;
       element.style.height = `${Math.min(maximum, Math.max(minimum, element.scrollHeight))}px`;
       element.style.overflowY = element.scrollHeight > maximum ? 'auto' : 'hidden';
-      if (atEnd) list.scrollTop = list.scrollHeight;
+      if (atEnd && !list.querySelector('h2')) list.scrollTop = list.scrollHeight;
     };
     resize();
     window.addEventListener('resize', resize);
@@ -280,7 +284,7 @@ export function PuteshaInline() {
       const atEnd = list && list.scrollHeight - list.clientHeight - list.scrollTop < 4;
       surface.style.setProperty('--visible-height', viewport.height + 'px');
       surface.style.setProperty('--visible-top', viewport.offsetTop + 'px');
-      if (atEnd) list.scrollTop = list.scrollHeight;
+      if (atEnd && !list.querySelector('h2')) list.scrollTop = list.scrollHeight;
     };
     sync();
     viewport.addEventListener('resize', sync);
@@ -316,13 +320,14 @@ export function PuteshaInline() {
     const list = log.current;
     if (!open || !list || lastRead.current === messages) return;
     lastRead.current = messages;
-    if (busy || !latest.current) list.scrollTop = list.scrollHeight;
+    if (!messages.length) list.scrollTop = 0;
+    else if (busy || !latest.current) list.scrollTop = list.scrollHeight;
     else list.scrollTop += latest.current.getBoundingClientRect().top - list.getBoundingClientRect().top - 16;
   }, [open, messages, busy]);
   const send = async () => {
     const question = draft.trim();
     if (!question || locked.current || restoring) return;
-    revision.current++; locked.current = true; setOpen(true); setError(''); setDraft(''); setBusy(true); setMotion(human ? 'idle' : 'busy');
+    revision.current++; locked.current = true; setOpen(true); setError(''); setDraft(''); setBusy(true); setMotion('idle');
     if (!pending.current || pending.current.question !== question) pending.current = { question, requestId: crypto.randomUUID() };
     setMessages(previous => [...previous, { role: 'user', text: question }]);
     try {
@@ -332,7 +337,7 @@ export function PuteshaInline() {
       pending.current = null;
       setMotion(result.human || (result.searched && !result.offers?.length) ? 'idle' : 'done');
     } catch (e) {
-      setMessages(previous => previous.slice(0, -1)); setDraft(question); setMotion('error');
+      setMessages(previous => previous.slice(0, -1)); setDraft(question); setMotion('idle');
       setError(e instanceof Error ? e.message : 'Не получилось получить ответ.');
     } finally {
       locked.current = false;
@@ -363,7 +368,7 @@ export function PuteshaInline() {
       <span className={styles.expand}><CaretUp size={18} weight="bold" aria-hidden="true" /></span>
     </button>
     <section ref={panel} tabIndex={-1} className={styles.panel} data-open={open} inert={!open} role="dialog" aria-modal="false" aria-label="Разговор с Путешей" id="putesha-panel">
-      <header className={styles.header}><div className={styles.identity}><AnimatedAvatar state={motion} active={open} onFinished={() => setMotion('idle')} /><div><strong>Путеша</strong><span role="status">{busy ? human ? 'Передаю сообщение…' : longWait ? 'Ответ задерживается…' : 'Готовлю ответ…' : human ? `В чате ${operator || 'менеджер'}` : 'Мои путешествия'}</span></div></div><div className={styles.actions}><button type="button" aria-label="Поделиться" title="Поделиться" disabled={busy || !selection} onClick={() => setPreview(selection)}><ShareNetwork size={21} /></button><button type="button" aria-label="Свернуть Путешу" onClick={close}><CaretDown size={20} aria-hidden="true" /></button></div></header>
+      <header className={styles.header}><div className={styles.identity}><AnimatedAvatar state={motion} active={open} onFinished={() => setMotion('idle')} /><div><strong>Путеша</strong><span role="status">{busy && human ? 'Передаю сообщение…' : longWait ? 'Ответ задерживается…' : human ? `В чате ${operator || 'менеджер'}` : 'Мои путешествия'}</span></div></div><div className={styles.actions}><button type="button" aria-label="Поделиться" title="Поделиться" disabled={busy || !selection} onClick={() => setPreview(selection)}><ShareNetwork size={21} /></button><button type="button" aria-label="Свернуть Путешу" onClick={close}><CaretDown size={20} aria-hidden="true" /></button></div></header>
       <div className={styles.log} ref={log} aria-label="Переписка">
         {!messages.length && !restoring && <div className={styles.welcome}><h2>Куда отправимся?</h2><p>Расскажите, какую поездку задумали. Помогу разобраться с вариантами и найти тур или отель.</p><div className={styles.suggestions}>{['Хочу к морю', 'Помоги выбрать направление'].map(text => <button key={text} type="button" onClick={() => { setDraft(text); input.current?.focus(); }}>{text}</button>)}</div></div>}
         {restoring && <p className={styles.info} role="status">Открываю переписку…</p>}
@@ -386,6 +391,7 @@ export function PuteshaInline() {
             <CopyAnswer message={message} />
           </div>;
         })}
+        {open && busy && !human && pending.current && <TurnProgress requestId={pending.current.requestId} />}
         {error && <div className={styles.error} role="alert">{error}{!messages.length && <button type="button" onClick={() => void restore()}>Повторить загрузку</button>}</div>}
       </div>
       {preview && <SharePreview operator={operator} message={preview} close={() => setPreview(null)} />}
