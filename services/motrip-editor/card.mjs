@@ -20,8 +20,7 @@ export function photoURLs(h){
   .filter(url=>typeof url==='string' && /^https:\/\/img\.cdn\.level\.travel\/hotels\/\d+\/[\w-]+\.(jpg|webp)$/.test(url) &&
    url.split('/')[4]===String(h.id)).slice(0,3)
 }
-export async function makeCard(p,source){
- const d=p.deal
+async function sourcePhoto(d,source){
  if(!source){
   for(const url of photoURLs({id:d.id,images:d.photos?.map(x500=>({x500}))})){
    try{
@@ -41,7 +40,7 @@ export async function makeCard(p,source){
   }
  }
  if(!source)throw Error('Photo unavailable')
- return compose(d,source)
+ return source
 }
 const head='Unbounded'
 function width(value,size){
@@ -94,11 +93,7 @@ async function compose(d,source){
  ${text('от '+d.price.toLocaleString('ru-RU')+' ₽',48,213,113,970,'#ffcd25',head)}
  ${text('За 2 взрослых и ребёнка 7 лет',55,292,49,974,'white')}
  <rect y="454" width="1080" height="262" fill="url(#shade)"/>
- <g transform="translate(48 603) scale(1.05)"><circle cx="42" cy="44" r="28" fill="#F5C000"/>
- <path transform="rotate(-18 48 50)" d="M48 30L66 60H30Z" fill="white"/>
- <rect transform="rotate(-9 44 32)" x="2" y="26" width="80" height="12" fill="#1B4FBF"/>
- <rect transform="rotate(16 42 56)" x="14" y="51" width="52" height="12" fill="${red}"/></g>
- ${text('Мои путешествия',148,661,34,430,'white',head)}
+ ${mark()}
  ${text(dates(d.q),54,812,60,680,blue,head)}
  ${text('7 ночей',1024,812,50,235,red,head,true)}
  ${text('Перелёт из Москвы   ·   Всё включено',54,893,49,978)}
@@ -113,4 +108,22 @@ async function compose(d,source){
  }
  return sharp({create:{width:1080,height:1080,channels:3,background:cream}})
    .composite(layers).jpeg({quality:95,chromaSubsampling:'4:4:4'}).toBuffer()
+}
+
+function mark(){return ` <g transform="translate(48 603) scale(1.05)"><circle cx="42" cy="44" r="28" fill="#F5C000"/>
+ <path transform="rotate(-18 48 50)" d="M48 30L66 60H30Z" fill="white"/>
+ <rect transform="rotate(-9 44 32)" x="2" y="26" width="80" height="12" fill="#1B4FBF"/>
+ <rect transform="rotate(16 42 56)" x="14" y="51" width="52" height="12" fill="${red}"/></g>
+ ${text('Мои путешествия',148,661,34,430,'white',head)}
+`}
+export async function makeCard(p,source){
+ return compose(p.deal,await sourcePhoto(p.deal,source))
+}
+export async function makeSlide(id,url){
+ const photo=await sourcePhoto({id,photos:[url]})
+ const overlay=`<svg xmlns="http://www.w3.org/2000/svg" width="900" height="165">
+ <defs><linearGradient id="shade" x2="0" y1="1" y2="0"><stop stop-color="#031638" stop-opacity="0"/><stop offset="1" stop-color="#031638" stop-opacity=".68"/></linearGradient></defs>
+ <rect y="0" width="900" height="165" fill="url(#shade)"/>
+ <g transform="translate(0 -369) scale(.65)">${mark()}</g></svg>`
+ return sharp(photo,{limitInputPixels:16000000}).resize(900).composite([{input:Buffer.from(overlay),gravity:"north"}]).jpeg({quality:92}).toBuffer()
 }

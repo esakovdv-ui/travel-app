@@ -1,3 +1,4 @@
+import {hotelURL} from './gallery.mjs'
 import {eligible,compare,trend} from './history.mjs'
 import {expire,moscow} from './dates.mjs'
 export {expire,moscow,searches} from './dates.mjs'
@@ -35,7 +36,7 @@ export function rank(q,data,all=false) {
     const group = groups.get(key)
     if (!group.has(h.id) || group.get(h.id).price>price)
       group.set(h.id,{id:h.id,hotel:h.name,city:h.city,stars:h.stars,rating:h.rating,
-        reviews:h.reviews_count,price,q,images:h.images||[]})
+        reviews:h.reviews_count,price,q,link:h.link,images:h.images||[]})
   }
   const found = []
   for (const group of groups.values()) {
@@ -59,21 +60,22 @@ export function draft(deal,now,channel) {
   const {q,hotel,stars,rating,reviews,city,price,percent,n,median}=deal
   const stamp=moscow(now)
   const id='tour'+stamp.slice(0,10).replaceAll('-','')
-  const url='https://motrip.ru/tours?'+params(q)+'&utm_source=telegram&utm_medium=organic&utm_campaign=family&utm_content='+id
+  const url=hotelURL(deal,id)
   const change=deal.changes?.filter(x=>x.pct>=5).sort((a,b)=>b.pct-a.pct)[0]
   const detail=change?'Минимальная цена на эти даты снизилась на '+money(change.delta)+' за '+change.days+' дней. Сравниваем предложения отеля с тем же питанием и составом гостей. Номер и рейс могут отличаться.':''
+  const label='Посмотреть отель и цены на эти даты →'
   const text=[
     '✈️ '+q.name+' · '+city.replace(' (город)','')+' · от '+money(price)+' на троих',
     hotel+' '+stars+'★\nРейтинг '+rating.toLocaleString('ru-RU')+' из 10 · отзывов '+reviews,
     'Вылет из Москвы '+format(q.start)+' · 7 ночей\nДвое взрослых и ребёнок 7 лет\nПерелёт и проживание, питание «всё включено».',
     detail,
-    'Цена на '+format(stamp.slice(0,10))+' в '+stamp.slice(11,16)+' мск. В результатах найдите отель по названию и выберите «всё включено». Перед оплатой проверьте наличие, багаж и итоговую стоимость.'
+    'Цена на '+format(stamp.slice(0,10))+' в '+stamp.slice(11,16)+' мск. На странице отеля выберите «всё включено». Перед оплатой проверьте наличие, багаж и итоговую стоимость.',label
   ].filter(Boolean).join('\n\n')
-  const note='На согласование · '+(percent?percent+'% ниже медианы':'На уровне медианы')+' ('+money(median)+', отелей '+n+'). Наличие не подтверждено.\n'+(trend(deal)||'История цен на эти даты пока собирается.')+'\n\n—— Текст поста ——\n\n'
-  return {id,created:now,deal,note,method:'sendMessage',body:{chat_id:channel,text,
+  const note='На согласование · '+(percent?percent+'% ниже медианы':'На уровне медианы')+' ('+money(median)+', отелей '+n+'). Наличие не подтверждено.\n'+(trend(deal)||'История цен на эти даты пока собирается.')
+  return {id,created:now,deal,note,method:'sendMessage',body:{chat_id:channel,text,entities:[{type:'text_link',offset:text.length-label.length,length:label.length,url}],
     reply_markup:{inline_keyboard:[[{text:'Проверить цены на эти даты',url}]]}}}
 }
 export function valid(p,rows,now) {
   return now-p.created<expire && rows.some(r=>eligible({...r,changes:p.deal.changes}) && r.n>=6 && r.id===p.deal.id && r.price===p.deal.price &&
-    r.stars===p.deal.stars && r.city===p.deal.city && r.hotel===p.deal.hotel)
+    (!p.deal.link||p.deal.link===r.link) && r.stars===p.deal.stars && r.city===p.deal.city && r.hotel===p.deal.hotel)
 }
