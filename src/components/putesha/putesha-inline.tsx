@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowUp, CaretDown, CaretUp, Copy, Headset, ShareNetwork, X } from '@phosphor-icons/react';
+import { callbackNumber, editCallbackPhone } from './callback-phone';
 import { userText } from './comparison';
 import { HotelResults } from './hotel-results';
 import { TurnProgress } from './turn-progress';
@@ -205,6 +206,9 @@ export function PuteshaInline() {
   const [callbackSent, setCallbackSent] = useState(false);
   const [callbackBusy, setCallbackBusy] = useState(false);
   const [phone, setPhone] = useState('');
+  const [phoneTouched, setPhoneTouched] = useState(false);
+  const number = callbackNumber(phone);
+  const invalidPhone = !number && !!phone && (phoneTouched || phone.length === 18);
   const [consent, setConsent] = useState(false);
   const version = useRef<string | undefined>(undefined);
   const polling = useRef(false);
@@ -360,10 +364,10 @@ export function PuteshaInline() {
   };
   const requestCallback = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!consent || callbackBusy || callbackSent) return;
+    if (!number || !consent || callbackBusy || callbackSent) return;
     setCallbackBusy(true); setError('');
     try {
-      const result = await api({ action: 'callback', phone, consent: true });
+      const result = await api({ action: 'callback', phone: number, consent: true });
       if (result.status !== 'sent') throw new Error('Не удалось передать заявку. Попробуйте ещё раз.');
       setCallbackSent(true); setCallbackOpen(false); setPhone(''); setConsent(false);
     } catch (e) { setError(e instanceof Error ? e.message : 'Не удалось заказать звонок.'); }
@@ -409,9 +413,24 @@ export function PuteshaInline() {
       {preview && <SharePreview operator={operator} message={preview} close={() => setPreview(null)} />}
       {callbackOpen && <form className={styles.callback} onSubmit={event => void requestCallback(event)}>
         <label htmlFor="putesha-phone">Телефон для звонка</label>
-        <input id="putesha-phone" type="tel" autoComplete="tel" required maxLength={24} placeholder="+7 999 123-45-67" value={phone} onChange={event => setPhone(event.target.value)} />
+        <input id="putesha-phone" type="tel" inputMode="tel" autoComplete="tel" required
+          placeholder="+7 (999) 123-45-67" value={phone} disabled={callbackBusy}
+          aria-invalid={invalidPhone} aria-describedby={invalidPhone ? 'putesha-phone-error' : undefined}
+          onBlur={() => setPhoneTouched(true)}
+          onChange={event => {
+            const field = event.currentTarget;
+            const inputType = (event.nativeEvent as InputEvent).inputType;
+            const edit = editCallbackPhone(phone, field.value, field.selectionStart ?? field.value.length, inputType);
+            setPhone(edit.value);
+            setPhoneTouched(false);
+            field.value = edit.value;
+            field.setSelectionRange(edit.pos, edit.pos);
+          }} />
+        {invalidPhone && <span className={styles.phoneError} id="putesha-phone-error" role="status">
+          {phone.length < 18 ? 'Введите 10 цифр после +7' : 'Проверьте код и номер телефона'}
+        </span>}
         <label className={styles.consent}><input type="checkbox" required checked={consent} onChange={event => setConsent(event.target.checked)} /><span>Даю <a href={LEGAL_DOCS.personalData.url} target="_blank" rel="noopener noreferrer">согласие на обработку персональных данных</a> и принимаю <a href={LEGAL_DOCS.privacy.url} target="_blank" rel="noopener noreferrer">политику конфиденциальности</a> для обратного звонка.</span></label>
-        <div><button type="submit" disabled={!consent || callbackBusy}>{callbackBusy ? 'Отправляем…' : 'Заказать звонок'}</button><button type="button" disabled={callbackBusy} onClick={() => setCallbackOpen(false)}>Отмена</button></div>
+        <div><button type="submit" disabled={!number || !consent || callbackBusy}>{callbackBusy ? 'Отправляем…' : 'Заказать звонок'}</button><button type="button" disabled={callbackBusy} onClick={() => setCallbackOpen(false)}>Отмена</button></div>
       </form>}
       <div className={styles.service}>{callbackSent ? <span role="status">Заявка на звонок передана менеджеру</span> : <button type="button" onClick={() => setCallbackOpen(value => !value)}><Headset size={16} aria-hidden="true" />{human ? 'Заказать звонок' : 'Связаться с менеджером'}</button>}</div>
       <form className={styles.composer} onSubmit={event => { event.preventDefault(); void send(); }}>
