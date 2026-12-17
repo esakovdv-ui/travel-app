@@ -26,3 +26,24 @@ test('no repeat, expired, missing or repriced deal',()=>{
  assert.equal(url.searchParams.get('kidsAges'),'7')
  assert.equal(url.searchParams.get('startDateFrom'),'21.01.2027')
 })
+import {targets,record,eligible,trend,identity} from './history.mjs'
+test('fixed departures, exact calendar baselines and no mixing of different offers',()=>{
+ const d=list()[0], history={}
+ assert.deepEqual(targets(now+14*expire)[2][0],q)
+ assert.deepEqual(targets(now+7*expire)[1][0],q)
+ record(history,[{...d,price:110000}],now)
+ record(history,[{...d,price:100000}],now+7*expire)
+ record(history,[d],now+14*expire)
+ assert.deepEqual(d.changes.map(c=>c.delta),[10000,20000])
+ assert(eligible({...d,percent:1}))
+ assert.match(trend(d),/14 дней/)
+ assert.match(draft(d,now+14*expire,'@example').body.text,/снизилась/)
+ const other={...d,q:{...q,start:'2027-01-22'}}
+ record(history,[other],now+14*expire)
+ assert.equal(other.changes.length,0)
+ assert.notEqual(identity(other),identity(d))
+ record(history,[d],now+15*expire)
+ assert.equal(d.changes.length,0)
+ assert(!draft(d,now+15*expire,'@example').body.text.includes('снизилась'))
+ assert.equal(Object.keys(history).length,3)
+})

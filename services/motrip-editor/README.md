@@ -1,0 +1,7 @@
+# Motrip editor
+
+Run with Node 20 and sharp 0.34.5. Supply the site font subsets for Manrope and Unbounded as fonts/*.woff2 and run python3 build-fonts.py with fonttools and Brotli to create glyphs.json. Keep generated assets and bot data outside Git. Run node --test deals.test.mjs before restarting the service.
+
+The service reads config.json (owner-independent channel, channelId and username), queue.json and state.json (pre-authorized numeric owner, posts, offset) from its private state directory. Use systemd LoadCredential for the token. Never run two pollers on one token.
+
+Daily searches follow three Thursdays over three consecutive weeks. The first valid price of the Moscow calendar day is saved in prices.json, retained for fourteen days plus today. No interpolation. Prices are minima for the same hotel, dates, occupancy, departure and board, with no guarantee of identical flights or room type.
