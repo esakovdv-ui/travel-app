@@ -1,0 +1,24 @@
+[Unit]
+Description=Motrip Telegram editorial approval
+After=network-online.target
+Wants=network-online.target
+[Service]
+Type=simple
+DynamicUser=yes
+StateDirectory=motrip-editor
+StateDirectoryMode=0700
+LoadCredential=token:/etc/motrip-editor/token
+WorkingDirectory=/opt/motrip-editor
+ExecStart=/usr/bin/node /opt/motrip-editor/editor.mjs
+Restart=always
+RestartSec=10
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+[Install]
+WantedBy=multi-user.target
