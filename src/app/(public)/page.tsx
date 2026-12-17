@@ -2,7 +2,7 @@ import { GuideLinks } from '@/components/guides/guide';
 import Link from 'next/link';
 import { buildMetadata } from '@/lib/seo';
 import { APP_NAME, APP_DESCRIPTION } from '@/lib/constants';
-import { readThematicRows, fetchRowHotels, type ThematicRowHotels } from '@/lib/thematic-rows';
+import { readThematicRows, fetchRowHotels, thematicHref, type ThematicRowHotels } from '@/lib/thematic-rows';
 import { readSearchTags } from '@/lib/search-tags';
 import type { HotelData } from '@/components/tours/hotel-card';
 import {
@@ -51,6 +51,7 @@ export default async function HomePage() {
 
   const thematicRows = rowConfigs.map((config, i) => ({
     ...config,
+    href: thematicHref(config, rowResults[i].startDate),
     items: rowResults[i].hotels,
     wl: rowResults[i].wl,
   }));
