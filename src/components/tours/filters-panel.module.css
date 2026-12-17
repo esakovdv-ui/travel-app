@@ -176,6 +176,7 @@
   gap: 8px;
 }
 .priceInput {
+  cursor: text;
   flex: 1;
   display: flex;
   align-items: center;
@@ -294,9 +295,17 @@
 
 /* Ручка-«таблетка» — привычный признак, что лист тянется */
 .sheetHandle {
+  touch-action: none;
+  cursor: grab;
+  padding: 12px 0 8px;
+  flex-shrink: 0;
+}
+.sheetHandle::before {
+  content: '';
+  display: block;
   width: 36px;
   height: 4px;
-  margin: 10px auto 2px;
+  margin: 0 auto;
   border-radius: var(--radius-pill);
   background: var(--c-border-strong);
   flex-shrink: 0;

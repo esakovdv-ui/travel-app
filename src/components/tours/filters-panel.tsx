@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { toursLabel } from '@/lib/utils';
 import styles from './filters-panel.module.css';
 
@@ -116,11 +116,21 @@ interface Props {
   onChange: (f: ActiveFilters) => void;
   totalCount:    number;
   filteredCount: number;
+  resultLabel?: (count: number) => string;
 }
 
-export function FiltersPanel({ data, active, onChange, totalCount, filteredCount }: Props) {
+export function FiltersPanel({ data, active, onChange, totalCount, filteredCount, resultLabel = toursLabel }: Props) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const cnt = activeCount(active);
+  const sheet = useRef<HTMLDivElement>(null);
+  const dragStart = useRef<number | null>(null);
+
+  function finishDrag(e: React.PointerEvent<HTMLDivElement>) {
+    if (dragStart.current === null || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
+    if (e.type === 'pointerup' && e.clientY - dragStart.current >= 72) setMobileOpen(false);
+    dragStart.current = null;
+    sheet.current?.style.removeProperty('transform');
+  }
 
   // Пока шторка открыта — страница под ней не скроллится, Esc закрывает
   useEffect(() => {
@@ -155,7 +165,7 @@ export function FiltersPanel({ data, active, onChange, totalCount, filteredCount
       {data.prices && (
         <Section title="Цена">
           <div className={styles.priceRow}>
-            <div className={styles.priceInput}>
+            <label className={styles.priceInput}>
               <span className={styles.priceInputLabel}>от</span>
               <input
                 type="number"
@@ -167,9 +177,9 @@ export function FiltersPanel({ data, active, onChange, totalCount, filteredCount
                 onChange={e => onChange({ ...active, priceMin: e.target.value ? Number(e.target.value) : null })}
               />
               <span className={styles.priceCurrency}>₽</span>
-            </div>
+            </label>
             <span className={styles.priceDash}>—</span>
-            <div className={styles.priceInput}>
+            <label className={styles.priceInput}>
               <span className={styles.priceInputLabel}>до</span>
               <input
                 type="number"
@@ -181,7 +191,7 @@ export function FiltersPanel({ data, active, onChange, totalCount, filteredCount
                 onChange={e => onChange({ ...active, priceMax: e.target.value ? Number(e.target.value) : null })}
               />
               <span className={styles.priceCurrency}>₽</span>
-            </div>
+            </label>
           </div>
         </Section>
       )}
@@ -333,12 +343,25 @@ export function FiltersPanel({ data, active, onChange, totalCount, filteredCount
         <>
           <div className={styles.sheetBackdrop} onClick={() => setMobileOpen(false)} />
           <div
+            ref={sheet}
             className={styles.sheet}
             role="dialog"
             aria-modal="true"
             aria-label="Фильтры"
           >
-            <div className={styles.sheetHandle} aria-hidden="true" />
+            <div className={styles.sheetHandle} aria-hidden="true"
+              onPointerDown={e => {
+                if (!e.isPrimary || e.button !== 0) return;
+                e.currentTarget.setPointerCapture(e.pointerId);
+                dragStart.current = e.clientY;
+              }}
+              onPointerMove={e => {
+                if (dragStart.current === null || !sheet.current || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
+                sheet.current.style.transform = `translateY(${Math.max(0, e.clientY - dragStart.current)}px)`;
+              }}
+              onPointerUp={finishDrag}
+              onPointerCancel={finishDrag}
+            />
             <div className={styles.sheetHeader}>
               <span className={styles.sheetTitle}>Фильтры</span>
               <button
@@ -352,7 +375,7 @@ export function FiltersPanel({ data, active, onChange, totalCount, filteredCount
             <div className={styles.sheetBody}>{panel}</div>
             <div className={styles.sheetFooter}>
               <button className={styles.applyBtn} onClick={() => setMobileOpen(false)}>
-                {filteredCount === 0 ? 'Ничего не подходит' : `Показать ${toursLabel(filteredCount)}`}
+                {filteredCount === 0 ? 'Ничего не подходит' : `Показать ${resultLabel(filteredCount)}`}
               </button>
             </div>
           </div>

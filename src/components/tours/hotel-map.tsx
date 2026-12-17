@@ -4,7 +4,8 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { HotelData } from './hotel-card';
+import { HotelPhoto } from './hotel-photo';
+import { hasCoordinates, type HotelData } from './hotel-card';
 import { buildWlHotelUrl, type WlSearchContext } from '@/lib/wl-link';
 import styles from './hotel-map.module.css';
 
@@ -72,7 +73,7 @@ function FitBounds({ hotels }: { hotels: HotelData[] }) {
   // точек. Раньше здесь стоял флаг «подогнали один раз» — после смены фильтров
   // карта оставалась на прежнем участке и показывала пустое место вместо отелей.
   const key = hotels
-    .filter(h => h.hotel.lat && h.hotel.long)
+    .filter(hasCoordinates)
     .map(h => `${h.hotel.lat},${h.hotel.long}`)
     .join('|');
 
@@ -82,7 +83,7 @@ function FitBounds({ hotels }: { hotels: HotelData[] }) {
 
     const points = key.split('|').map(p => p.split(',').map(Number) as [number, number]);
     if (points.length === 1) {
-      map.setView(points[0], 13);
+      map.setView(points[0], 13, { animate: false });
     } else {
       map.fitBounds(L.latLngBounds(points), { padding: [40, 40], maxZoom: 14 });
     }
@@ -92,18 +93,11 @@ function FitBounds({ hotels }: { hotels: HotelData[] }) {
 }
 
 function HotelPopupContent({ h, wlBaseUrl, wl }: { h: HotelData; wlBaseUrl: string; wl?: WlSearchContext }) {
-  const image = h.hotel.images?.[0]?.x500;
   const price = h.min_price?.toLocaleString('ru-RU');
 
   return (
     <div style={{ width: 240, fontFamily: "-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" }}>
-      {image && (
-        <img
-          src={image}
-          alt={h.hotel.name}
-          style={{ width: '100%', height: 140, objectFit: 'cover', display: 'block' }}
-        />
-      )}
+      <HotelPhoto hotel={h.hotel} className={styles.popupPhoto} loading="eager" />
       <div style={{ padding: '12px 14px 14px' }}>
         <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 3, color: '#1a1a1a', lineHeight: 1.3 }}>
           {h.hotel.name}
@@ -144,6 +138,7 @@ function HotelPopupContent({ h, wlBaseUrl, wl }: { h: HotelData; wlBaseUrl: stri
 interface HotelMapProps {
   hotels: HotelData[];
   hoveredId: string | null;
+  focus?: { hotel: HotelData } | null;
   wlBaseUrl?: string;
   wl?: WlSearchContext;
 }
@@ -188,8 +183,15 @@ function useLabelLayout(hotels: HotelData[]) {
   return withLabel;
 }
 
-function Markers({ hotels, hoveredId, wlBaseUrl, wl }: { hotels: HotelData[]; hoveredId?: string | null; wlBaseUrl: string; wl?: WlSearchContext }) {
+function Markers({ hotels, hoveredId, focus, wlBaseUrl = '', wl }: HotelMapProps) {
   const withLabel = useLabelLayout(hotels);
+  const map = useMap();
+  const marker = useRef<L.Marker>(null);
+  useEffect(() => {
+    if (!focus || !marker.current) return;
+    map.setView(marker.current.getLatLng(), Math.max(map.getZoom(), 14), { animate: false });
+    marker.current.openPopup();
+  }, [map, focus]);
 
   return (
     <>
@@ -200,11 +202,12 @@ function Markers({ hotels, hoveredId, wlBaseUrl, wl }: { hotels: HotelData[]; ho
         return (
           <Marker
             key={h.tour_id}
+            ref={focus?.hotel === h ? marker : undefined}
             position={[h.hotel.lat!, h.hotel.long!]}
             icon={showLabel ? makePriceIcon(h.min_price, active) : makeDotIcon(active)}
             zIndexOffset={active ? 1000 : showLabel ? 100 : 0}
           >
-            <Popup closeButton={false} className={styles.popup} offset={[0, -4]}>
+            <Popup closeButton={false} className="hotel-popup" offset={[0, -4]}>
               <HotelPopupContent h={h} wlBaseUrl={wlBaseUrl} wl={wl} />
             </Popup>
           </Marker>
@@ -214,8 +217,8 @@ function Markers({ hotels, hoveredId, wlBaseUrl, wl }: { hotels: HotelData[]; ho
   );
 }
 
-function LeafletHotelMap({ hotels, hoveredId, wlBaseUrl = '', wl }: HotelMapProps) {
-  const withCoords = hotels.filter(h => h.hotel.lat && h.hotel.long);
+function LeafletHotelMap({ hotels, hoveredId, focus, wlBaseUrl = '', wl }: HotelMapProps) {
+  const withCoords = hotels.filter(hasCoordinates);
 
   const center: [number, number] = withCoords.length > 0
     ? [withCoords[0].hotel.lat!, withCoords[0].hotel.long!]
@@ -240,7 +243,7 @@ function LeafletHotelMap({ hotels, hoveredId, wlBaseUrl = '', wl }: HotelMapProp
           attribution="&copy; Esri"
         />
         <FitBounds hotels={withCoords} />
-        <Markers hotels={withCoords} hoveredId={hoveredId} wlBaseUrl={wlBaseUrl} wl={wl} />
+        <Markers focus={focus} hotels={withCoords} hoveredId={hoveredId} wlBaseUrl={wlBaseUrl} wl={wl} />
       </MapContainer>
     </div>
   );
@@ -305,7 +308,7 @@ function loadYandexMaps(apiKey: string): Promise<YandexMaps> {
   return mapsPromise;
 }
 
-function YandexHotelMap({ hotels, hoveredId, wlBaseUrl = '', wl, apiKey }: HotelMapProps & { apiKey: string }) {
+function YandexHotelMap({ hotels, hoveredId, focus, wlBaseUrl = '', wl, apiKey }: HotelMapProps & { apiKey: string }) {
   const container = useRef<HTMLDivElement>(null);
   const [instance, setInstance] = useState<{ api: YandexMaps; map: YandexMap }>();
   const [failed, setFailed] = useState(false);
@@ -410,13 +413,21 @@ function YandexHotelMap({ hotels, hoveredId, wlBaseUrl = '', wl, apiKey }: Hotel
     }
   }, [instance, boundsKey]);
 
+  useEffect(() => {
+    if (!focus || !instance) return;
+    const { lat, long } = focus.hotel.hotel;
+    if (lat == null || long == null) return;
+    instance.map.setCenter([lat, long], Math.max(instance.map.getZoom(), 14));
+    setSelectedId(focus.hotel.tour_id);
+  }, [focus, instance]);
+
   const lat = selected?.hotel.lat;
   const long = selected?.hotel.long;
   const anchor = lat != null && long != null ? project([lat, long]) : null;
   const mapWidth = container.current?.clientWidth ?? 0;
   const mapHeight = container.current?.clientHeight ?? 0;
 
-  if (failed) return <LeafletHotelMap {...{ hotels, hoveredId, wlBaseUrl, wl }} />;
+  if (failed) return <LeafletHotelMap {...{ hotels, hoveredId, focus, wlBaseUrl, wl }} />;
 
   return (
     <div className={`${styles.mapWrap} ${styles.yandexWrap}`}>

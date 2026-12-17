@@ -1,4 +1,7 @@
 .card {
+  container-type: inline-size;
+  position: relative;
+  isolation: isolate;
   background: var(--c-surface);
   border-radius: var(--radius-card);
   overflow: hidden;
@@ -7,7 +10,7 @@
   flex-direction: column;
   transition: box-shadow var(--transition), transform var(--transition);
 }
-.card:hover {
+.card:hover, .card:has(.bookBtn:focus-visible) {
   box-shadow: var(--shadow-sm);
   outline: 2px solid var(--c-blue);
 }
@@ -67,16 +70,6 @@
 .card:hover .image {
   transform: none;
 }
-.imagePlaceholder {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--c-text-light);
-  font-size: 2rem;
-}
-
 /* оверлеи на фото */
 .imageTop {
   position: absolute;
@@ -118,7 +111,7 @@
   align-items: center;
   gap: 4px;
   padding: 3px 8px;
-  border-radius: var(--radius-pill);
+  border-radius: 4px;
   font-size: 11px;
   font-weight: 600;
   line-height: 1.4;
@@ -164,16 +157,14 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 34px;
-  padding: 2px 7px;
-  border-radius: var(--radius-sm);
+
   font-size: 0.82rem;
   font-weight: 700;
   line-height: 1.6;
 }
-.ratingHigh   { background: #dcfce7; color: #15803d; }
-.ratingMid    { background: #fef9c3; color: #854d0e; }
-.ratingLow    { background: var(--c-blue-subtle); color: var(--c-text-muted); }
+.ratingHigh   { color: #15803d; }
+.ratingMid    { color: #854d0e; }
+.ratingLow    { color: var(--c-text-muted); }
 
 /* локация */
 .location {
@@ -183,26 +174,27 @@
   align-items: center;
   gap: 4px;
 }
-.locationIcon { flex-shrink: 0; opacity: 0.6; }
+button.location {
+  position: relative;
+  z-index: 2;
+  align-self: flex-start;
+  background: none;
+  border: none;
+  padding: 3px 0;
+  color: var(--c-blue);
+  text-align: left;
+  cursor: pointer;
+}
+button.location:hover span { text-decoration: underline; }
+.locationIcon { flex-shrink: 0; }
 
-/* характеристики */
 .specs {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
-  margin-top: 2px;
-}
-.spec {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  padding: 3px 8px;
-  border-radius: var(--radius-pill);
-  background: var(--c-blue-subtle);
-  font-size: 0.75rem;
-  font-weight: 500;
+  column-gap: 10px;
+  font-size: 0.78rem;
+  line-height: 1.45;
   color: var(--c-text-muted);
-  white-space: nowrap;
 }
 
 /* разделитель */
@@ -219,13 +211,9 @@
   gap: 6px;
 }
 .mealBadge {
-  padding: 2px 8px;
-  border-radius: var(--radius-pill);
-  font-size: 0.75rem;
-  font-weight: 600;
-  background: var(--c-yellow-subtle);
-  color: #7a5800;
-  white-space: nowrap;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--c-text);
 }
 .mealHint {
   font-size: 0.75rem;
@@ -285,12 +273,19 @@
   font-size: 0.84rem;
   font-weight: 700;
   cursor: pointer;
-  transition: background var(--transition), transform var(--transition);
+  transition: background var(--transition);
   white-space: nowrap;
+}
+/* Extend the native link to the card, below the independent map button. */
+.bookBtn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
 }
 .bookBtn:hover {
   background: var(--c-red-hover);
-  transform: scale(1.03);
+
 }
 
 @media (max-width: 640px) {
@@ -304,7 +299,20 @@
   }
   .cardRow .stars {
     padding: 2px 6px;
-    border-radius: var(--radius-pill);
+    border-radius: 4px;
     background: rgb(0 0 0 / 58%);
   }
+}
+
+@container (max-width: 448px) {
+  .cardRow .imageWrap { width: 34%; }
+  .cardRow .imageTop { flex-direction: column; inset: 8px; }
+  .cardRow .stars { background: rgb(0 0 0 / 58%); padding: 2px 6px; border-radius: 4px; }
+  .cardRow .body { padding: 12px; }
+  .footer { flex-wrap: wrap; }
+  .bookBtn { flex-grow: 1; }
+}
+@container (max-width: 350px) {
+  .cardRow .label { font-size: 10px; padding: 3px 4px; }
+  .cardRow .imageTop { inset: 5px; }
 }

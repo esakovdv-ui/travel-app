@@ -21,8 +21,8 @@
   width: 268px;
   flex-shrink: 0;
   position: sticky;
-  top: 80px;
-  max-height: calc(100vh - 96px);
+  top: calc(var(--site-header-height, 169px) + 8px);
+  max-height: calc(100vh - var(--site-header-height, 169px) - 24px);
   overflow-x: visible;
   overflow-y: auto;
   scrollbar-width: none;
@@ -65,9 +65,9 @@
 .mapPanel {
   position: fixed;
   right: 0;
-  top: 72px;
+  top: var(--site-header-height, 169px);
   width: 42vw;
-  height: calc(100vh - 72px);
+  bottom: 0;
 }
 
 .grid {
@@ -146,6 +146,7 @@
   }
   .layout {
     flex-direction: column;
+    align-items: stretch;
     gap: 0;
     overflow: visible;
     height: auto;
@@ -170,4 +171,34 @@
   .page {
     padding: 16px 16px 48px;
   }
+}
+
+.mapDialog {
+  width: min(94vw, 680px);
+  height: 82dvh;
+  margin: auto;
+  border: 0;
+  padding: 0;
+  background: var(--c-surface);
+  border-radius: 18px;
+  overflow: hidden;
+}
+.mapDialog[open] { display: flex; flex-direction: column; }
+.mapDialog::backdrop { background: rgb(20 20 43 / 45%); }
+.mapBody { flex: 1; min-height: 0; }
+.mapHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px;
+  gap: 12px;
+  font-size: 0.9rem;
+}
+.mapHeading button {
+  padding: 10px 0;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  font: inherit;
+  color: var(--c-blue);
 }

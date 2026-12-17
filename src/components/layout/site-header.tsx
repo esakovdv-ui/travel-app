@@ -98,9 +98,15 @@ export function SiteHeader({ initialUser }: { initialUser?: UserMenuUser | null 
   useEffect(() => {
     const el = headerRef.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setHeaderHeight(el.offsetHeight));
+    const ro = new ResizeObserver(() => {
+      setHeaderHeight(el.offsetHeight);
+      document.documentElement.style.setProperty('--site-header-height', `${el.offsetHeight}px`);
+    });
     ro.observe(el);
-    return () => ro.disconnect();
+    return () => {
+      ro.disconnect();
+      document.documentElement.style.removeProperty('--site-header-height');
+    };
   }, []);
 
   const scrolledRef = useRef(false);
