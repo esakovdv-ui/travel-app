@@ -57,6 +57,8 @@
 }
 
 .bar {
+  --search-value-size: 0.875rem;
+  --search-value-height: 1.375rem;
   display: grid;
   grid-template-columns: minmax(140px, 1fr) auto minmax(180px, 1.1fr) auto minmax(220px, 1.2fr);
   align-items: center;
@@ -68,7 +70,7 @@
 }
 
 .barTours {
-  grid-template-columns: minmax(0,1fr) auto minmax(0,1.2fr) auto minmax(100px,0.9fr) auto minmax(220px,1.2fr);
+  grid-template-columns: minmax(0,0.9fr) auto minmax(0,1.3fr) auto minmax(100px,0.9fr) auto minmax(220px,1.2fr);
 }
 
 /* Segment */
@@ -83,6 +85,9 @@
   transition: background var(--transition);
 }
 .seg:hover { background: var(--c-blue-subtle); }
+
+/* Search popovers must stay above the fixed chat launcher (z-index: 1200). */
+header:has(.segActive) { z-index: 1201; }
 
 .segActive {
   background: var(--c-surface);
@@ -116,14 +121,15 @@
 }
 
 .segValue {
-  font-size: 0.86rem;
+  font-size: var(--search-value-size);
+  line-height: var(--search-value-height);
   color: var(--c-text-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.segPlaceholder { color: var(--c-text-light); }
+.segPlaceholder { color: var(--c-text-muted); }
 
 /* Divider */
 .div {
@@ -204,11 +210,17 @@
   color: var(--c-text);
 }
 
+/* Anchor the calendar to the form, including when the date field is in the middle. */
+.segWhen { position: static; }
+
 .popoverCalendar {
-  width: auto;
-  min-width: 660px;
+  right: 0;
+  margin-inline: auto;
+  width: min(660px, 100%);
+  max-height: max(160px, calc(100dvh - 200px));
+  overflow: auto;
+  overscroll-behavior: contain;
   padding: 0;
-  overflow: visible;
 }
 
 /* Cities in from popover */
@@ -314,15 +326,26 @@
 }
 .ageSelect:focus { border-color: var(--c-red); }
 
+@media (max-width: 960px) {
+  .bar { --search-value-size: 0.8125rem; }
+}
+
+/* Keep iOS from zooming the page when the destination input receives focus. */
+@supports (-webkit-touch-callout: none) {
+  .bar { --search-value-size: max(16px, 1rem); }
+}
+
 /* Mobile */
 @media (max-width: 860px) {
   .bar,
   .barTours {
-    grid-template-columns: minmax(0, 1.4fr) auto minmax(0, 1.1fr) auto minmax(44px, auto);
+    grid-template-columns: minmax(0, 1.45fr) auto minmax(0, 1.05fr) auto minmax(44px, auto);
     padding: 4px;
     border-radius: 999px;
     gap: 0;
   }
+
+  .popoverCalendar { width: min(440px, 100%); }
 
   .div {
     height: 20px;
@@ -334,10 +357,6 @@
 
   .segLabel {
     font-size: 0.6rem;
-  }
-
-  .segValue {
-    font-size: 0.78rem;
   }
 
   .submitBtnText {
@@ -356,20 +375,6 @@
   .segFrom,
   .divFrom {
     display: none;
-  }
-
-  .popoverCalendar {
-    min-width: 0;
-    width: calc(100vw - 32px);
-    max-width: calc(100vw - 32px);
-    /* left: 50% + translateX(-50%) центрировало календарь относительно
-       самого поля «Когда», а не экрана. После разбивки бара на две строки
-       это поле стоит у левого края, и половина календаря уходила за экран.
-       Привязываем к левому краю поля — при ширине 375px правый край
-       оказывается на 349px, в экран помещается. */
-    left: 0;
-    transform: none;
-    padding: 0;
   }
 }
 
@@ -398,10 +403,11 @@
   .seg {
     padding: 7px 10px;
   }
+}
 
-  .segValue {
-    font-size: 0.82rem;
-  }
+@media (max-width: 340px) {
+  .segWhen, .segWho { padding-inline: 5px; }
+  .segWho { gap: 4px; }
 }
 
 /* The guide search lives in the fixed site header, including at tablet widths. */
