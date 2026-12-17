@@ -191,6 +191,8 @@
 .callback { flex-shrink: 0; max-height: 45%; overflow-y: auto; margin: 0 14px 10px; padding: 12px; border: 1px solid var(--edge); border-radius: 12px; font-size: 12px; }
 .callback > label { display: block; margin-bottom: 6px; }
 .callback > input { box-sizing: border-box; width: 100%; padding: 10px; border: 1px solid var(--edge); border-radius: 8px; font: inherit; margin-bottom: 10px; }
+.callback input[aria-invalid="true"] { border-color: #ffb8ae; }
+.phoneError { display: block; color: #ffcbc3; margin: -3px 0 8px; }
 .callback .consent { display: flex; align-items: flex-start; gap: 8px; line-height: 1.5; }
 .callback .consent input { margin-top: 3px; }
 .callback a { color: var(--ink); }
