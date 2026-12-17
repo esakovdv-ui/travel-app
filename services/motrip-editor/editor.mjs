@@ -1,4 +1,5 @@
 import {targets,eligible,record,identity} from './history.mjs'
+import {makeCard} from './card.mjs'
 import {attach,firstPreview} from './photos.mjs'
 import {moscow,search,pick,draft,valid,expire} from './deals.mjs'
 import fs from 'node:fs'
@@ -29,7 +30,7 @@ const send=(text,rows=[])=>api('sendMessage',{chat_id:s.owner,text,...(rows.leng
 const button=(text,callback_data)=>({text,callback_data})
 const status=id=>s.posts[id]?.status||'Черновик'
 const body=p=>({...p.body,...(s.posts[p.id]?.text?{text:s.posts[p.id].text}:{}),chat_id:channelId})
-const hash=p=>createHash('sha256').update(JSON.stringify(body(p))).digest('hex').slice(0,16)
+const hash=p=>createHash('sha256').update(p.layout||'').update(JSON.stringify(body(p))).digest('hex').slice(0,16)
 async function menu(){
  delete s.edit;delete s.pending;delete s.confirm;save()
  return send('Редакция Motrip · @moitravels\nВыберите материал. Публикация только после отдельного подтверждения.',materials().map(p=>[button((p.deal?'✈ '+p.deal.hotel:names[p.id])+' · '+status(p.id),'view:'+p.id)]))
@@ -102,6 +103,20 @@ if(me.username!==username)throw Error('Incorrect bot')
 const chat=await api('getChat',{chat_id:channel})
 if(chat.id!==channelId||chat.type!=='channel')throw Error('Channel mismatch')
 console.log('Ready',queue.length)
+// Only refresh an unreviewed, still-valid photo draft. Never post it to the channel.
+async function refreshLayout(){
+ const p=s.tours.find(t=>t.file&&!t.layout&&!s.posts[t.id]&&Date.now()-t.created<expire)
+ if(!p||s.confirm||s.paused||s.edit)return
+ const updated={...p,layout:'price-first'}
+ delete updated.file
+ const jpeg=await makeCard(p)
+ Object.defineProperty(updated,'jpeg',{value:jpeg,configurable:true})
+ await preview(updated)
+ Object.assign(p,updated)
+ save()
+ console.log('Private layout refreshed',p.id)
+}
+await refreshLayout().catch(()=>console.error('Private layout refresh failed'))
 let busy=false
 async function tick(){
  const stamp=moscow(), today=stamp.slice(0,10)

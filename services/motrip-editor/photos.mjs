@@ -7,6 +7,7 @@ export async function attach(post){
  if(!d.photos.length)return false
  try{
   Object.defineProperty(post,'jpeg',{value:await makeCard(post),configurable:true})
+  post.layout='price-first'
   return true
  }catch{return false}
 }

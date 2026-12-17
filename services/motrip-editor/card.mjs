@@ -41,34 +41,76 @@ export async function makeCard(p,source){
   }
  }
  if(!source)throw Error('Photo unavailable')
- const label=d.city.replace(' (город)','')
- const date=new Date(d.q.start).toLocaleDateString('ru-RU',{day:'numeric',month:'long',timeZone:'UTC'})
- const title=d.hotel.split(/\s*\(ex\b/i)[0]
- const money=d.price.toLocaleString('ru-RU')+' ₽'
- const head='Unbounded'
+ return compose(d,source)
+}
+const head='Unbounded'
+function width(value,size){
+ return [...value].reduce((n,c)=>{
+  const [advance,,units]=fonts[head][c]||fonts[head]['?']
+  return n+size*advance/units
+ },0)
+}
+export function dates(q){
+ const start=new Date(q.start),end=new Date(q.end)
+ const part=date=>date.toLocaleDateString('ru-RU',{day:'numeric',month:'long',timeZone:'UTC'})
+ const sameYear=start.getUTCFullYear()===end.getUTCFullYear()
+ const first=!sameYear?part(start)+' '+start.getUTCFullYear():
+  start.getUTCMonth()===end.getUTCMonth()?start.getUTCDate():part(start)
+ return first+'–'+part(end)+' '+end.getUTCFullYear()
+}
+function hotelRow(d){
+ const name=d.hotel.split(/\s*\(ex\b/i)[0].trim()
+ const title=name+' '+d.stars
+ let lines=[title]
+ if(width(title,37)>618){
+   lines=['','']
+   for(const word of name.split(/\s+/)){
+     const i=lines[1]||width(lines[0]+' '+word,37)>618?1:0
+     lines[i]=(lines[i]+' '+word).trim()
+   }
+   if(!lines[0])lines[0]=lines[1].slice(0,20),lines[1]=lines[1].slice(20)
+   while(width(lines[1]+' '+d.stars,36)>618 && lines[1].length>1)
+     lines[1]=lines[1].slice(0,-2)+'…'
+   lines[1]+=' '+d.stars
+ }
+ const baseline=lines.length===1?1141:1165
+ const last=lines.at(-1)
+ const star=Math.min(width(last,44),618)+83
+ return (lines.length===2?text(lines[0],54,1110,42,618,blue,head):'')+
+  text(last,54,baseline,44,618,blue,head)+
+  `<path transform="translate(${star} ${baseline-17}) scale(1.45)" fill="#e69a00" d="M0 -16L4 -5H16L6 2L10 14L0 7L-10 14L-6 2L-16 -5H-4Z"/>`+
+  text('Рейтинг '+d.rating.toLocaleString('ru-RU'),1024,1141,42,270,blue,'Manrope',true)
+}
+async function compose(d,source){
+ const label=d.city.replace(' (город)','')+', '+d.q.name
  const drop=d.changes?.filter(x=>x.pct>=5).sort((a,b)=>b.pct-a.pct)[0]
- const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1180">
- <rect width="1080" height="1180" fill="${cream}"/>
- <g transform="translate(40 12)"><circle cx="42" cy="44" r="28" fill="#F5C000"/>
+ const overlay=`<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1200">
+ <defs><linearGradient id="shade" x2="0" y2="1">
+ <stop stop-color="#031638" stop-opacity="0"/><stop offset=".29" stop-color="#031638" stop-opacity=".02"/>
+ <stop offset=".55" stop-color="#041638" stop-opacity=".42"/><stop offset="1" stop-color="#031638" stop-opacity=".98"/>
+ </linearGradient></defs>
+ <rect width="1080" height="380" fill="${blue}"/>
+ ${text(label,54,98,57,970,'white',head)}
+ ${text('от '+d.price.toLocaleString('ru-RU')+' ₽',48,240,113,970,'#ffcd25',head)}
+ ${text('За 2 взрослых и ребёнка 7 лет',55,321,49,974,'white')}
+ <rect y="540" width="1080" height="262" fill="url(#shade)"/>
+ <g transform="translate(48 689) scale(1.05)"><circle cx="42" cy="44" r="28" fill="#F5C000"/>
  <path transform="rotate(-18 48 50)" d="M48 30L66 60H30Z" fill="white"/>
  <rect transform="rotate(-9 44 32)" x="2" y="26" width="80" height="12" fill="#1B4FBF"/>
  <rect transform="rotate(16 42 56)" x="14" y="51" width="52" height="12" fill="${red}"/></g>
- ${text('Мои путешествия',138,68,33,458,blue,head)}
- ${text('motrip.ru',1032,68,33,230,blue,head,true)}
- ${text(d.q.name+'  /  '+label,48,828,39,726,red)}
- 
- ${Array.from({length:d.stars},(_,i)=>`<path transform="translate(${1014-i*36} 813)" fill="#f4a102" d="M0 -16L4 -5H16L6 2L10 14L0 7L-10 14L-6 2L-16 -5H-4Z"/>`).join('')}
- ${text(title,45,915,61,990,blue,head)}
- ${text('Из Москвы '+date+'   ·   7 ночей   ·   Всё включено',48,982,36,980)}
- <path stroke="${blue}" stroke-opacity=".22" stroke-width="2" d="M48 1019H1032"/>
- ${text('от '+money,44,1124,76,659,blue,head)}
- ${text('за троих',1032,1121,43,275,blue,'Manrope',true)}
+ ${text('Мои путешествия',148,747,34,430,'white',head)}
+ ${text(dates(d.q),54,917,60,680,blue,head)}
+ ${text('7 ночей',1024,917,50,235,red,head,true)}
+ ${text('Перелёт из Москвы   ·   Всё включено',54,1000,49,978)}
+ <rect x="55" y="1051" width="970" height="2" fill="#bbc0c9"/>
+ ${hotelRow(d)}
  </svg>`
- const photo=await sharp(source,{limitInputPixels:16000000}).resize(1080,644).toBuffer()
- const layers=[{input:photo,top:112,left:0}]
+ const photo=await sharp(source,{limitInputPixels:16000000}).resize(1080,422).png().toBuffer()
+ const layers=[{input:photo,top:380,left:0},{input:Buffer.from(overlay)}]
  if(drop){
-   const badge=`<svg xmlns="http://www.w3.org/2000/svg" width="430" height="82"><rect width="430" height="82" fill="#F5C000"/>${text('–'+drop.pct+'% за '+drop.days+' дней',25,55,39,380,blue,head)}</svg>`
-   layers.push({input:Buffer.from(badge),top:635,left:0})
+   const badge=`<svg xmlns="http://www.w3.org/2000/svg" width="430" height="82"><rect width="430" height="82" fill="#ffcd25"/>${text('–'+drop.pct+'% за '+drop.days+' дней',25,55,39,380,blue,head)}</svg>`
+   layers.push({input:Buffer.from(badge),top:422,left:0})
  }
- return sharp(Buffer.from(svg)).composite(layers).jpeg({quality:92,mozjpeg:true}).toBuffer()
+ return sharp({create:{width:1080,height:1200,channels:3,background:cream}})
+   .composite(layers).jpeg({quality:95,chromaSubsampling:'4:4:4'}).toBuffer()
 }
