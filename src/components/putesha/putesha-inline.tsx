@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ClockCounterClockwise, PaperPlaneTilt, ShareNetwork, X } from '@phosphor-icons/react';
+import { PaperPlaneTilt, ShareNetwork, X } from '@phosphor-icons/react';
 import styles from './putesha-inline.module.css';
 
 type Leg = { direct?: boolean; flightNo?: string; airline?: { name?: string }; origin?: { code?: string }; destination?: { code?: string }; departure?: string; arrival?: string };
@@ -20,7 +20,7 @@ async function api(body: object): Promise<Reply> {
   return result;
 }
 function Avatar() { return <span className={styles.avatar}><img src={`${assets}/idle.png`} alt="" /></span>; }
-function SearchMotion({ state, active }: { state: Motion; active: boolean }) {
+function AnimatedAvatar({ state, active, onFinished }: { state: Motion; active: boolean; onFinished: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
   const [reduced, setReduced] = useState(true);
   useEffect(() => {
@@ -40,10 +40,10 @@ function SearchMotion({ state, active }: { state: Motion; active: boolean }) {
     document.addEventListener('visibilitychange', stop);
     return () => document.removeEventListener('visibilitychange', stop);
   }, [state, reduced, active]);
-  return <div className={styles.motion}>
-    {reduced || state === 'error' ? <img src={`${assets}/idle.png`} alt="Путеша" /> : <video ref={video} muted playsInline preload="auto" poster={`${assets}/idle.png`} aria-label={state === 'done' ? 'Путеша показывает класс' : 'Путеша работает за ноутбуком'} onTimeUpdate={() => { const element = video.current; if (element && state === 'busy' && element.currentTime >= 4.7) element.currentTime = 1.65; }}><source src={`${assets}/search.mp4`} type="video/mp4" /></video>}
-    <div><strong>{state === 'busy' ? 'Путеша разбирается в запросе' : state === 'done' ? 'Готово!' : 'Попробуем ещё раз'}</strong><p>{state === 'busy' ? 'Проверяю условия. Можно свернуть окно — ответ сохранится.' : state === 'done' ? 'Ответ уже в переписке.' : 'Ваш запрос сохранился в поле ввода.'}</p></div>
-  </div>;
+  if (state === 'idle' || state === 'error' || reduced) return <Avatar />;
+  return <span className={styles.animatedAvatar}>
+    <video ref={video} muted playsInline preload="auto" poster={`${assets}/idle.png`} aria-label={state === 'done' ? 'Путеша показывает класс' : 'Путеша работает за ноутбуком'} onEnded={() => { if (state === 'done') onFinished(); }} onTimeUpdate={() => { const element = video.current; if (element && state === 'busy' && element.currentTime >= 4.7) element.currentTime = 1.65; }}><source src={`${assets}/search.mp4`} type="video/mp4" /></video>
+  </span>;
 }
 function TourCard({ offer }: { offer: Offer }) {
   const proof = offer.flightProof;
@@ -134,25 +134,24 @@ export function PuteshaInline() {
     finally { setSharing(false); }
   };
   const questionField = (inline: boolean) => <form className={inline ? styles.entryForm : styles.composer} onSubmit={event => { event.preventDefault(); void send(); }}>
-    {inline && <button className={styles.intro} type="button" onClick={() => setOpen(true)} aria-label="Открыть переписку с Путешей"><Avatar /><span><strong>Путеша</strong><small>Ваш попутчик</small></span></button>}
+    {inline && <button className={styles.intro} type="button" onClick={() => setOpen(true)} aria-label="Открыть переписку с Путешей"><Avatar /><span><strong>Путеша</strong></span></button>}
     <label className={styles.srOnly} htmlFor={inline ? 'putesha-entry' : 'putesha-question'}>Сообщение Путеше</label>
     <textarea id={inline ? 'putesha-entry' : 'putesha-question'} ref={inline ? entry : input} rows={1} value={draft} maxLength={1500} placeholder={inline ? 'Куда хотите поехать?' : 'Уточнить пожелания…'} onChange={event => setDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send(); } }} />
     <button className={styles.send} type="submit" aria-label={busy ? 'Путеша готовит ответ' : 'Отправить сообщение'} title="Отправить" disabled={busy || restoring || !draft.trim()}><PaperPlaneTilt size={21} weight="fill" aria-hidden="true" /></button>
   </form>;
   const lastAssistant = messages.map(message => message.role).lastIndexOf('assistant');
   return <aside className={styles.widget} aria-label="Помощник Путеша">
-    {!open && <div className={styles.entry}>{questionField(true)}<span className={styles.entryHint}>{busy ? 'Путеша готовит ответ — открыть переписку' : 'Расскажите о поездке своими словами'}</span></div>}
+    {!open && <div className={styles.entry}>{questionField(true)}</div>}
     <section className={styles.panel} hidden={!open} role="dialog" aria-modal="false" aria-label="Разговор с Путешей" id="putesha-panel">
-      <header className={styles.header}><div className={styles.identity}><Avatar /><div><strong>Путеша</strong><span>Мои путешествия</span></div></div><div className={styles.actions}><button type="button" aria-label="К началу переписки" title="К началу переписки" onClick={() => log.current?.scrollTo({ top: 0, behavior: 'smooth' })}><ClockCounterClockwise size={21} /></button><button type="button" aria-label="Поделиться перепиской" title="Поделиться" disabled={sharing || busy || !messages.some(message => message.role === 'user')} onClick={() => void share()}><ShareNetwork size={21} /></button><button type="button" aria-label="Свернуть Путешу" onClick={close}><X size={23} /></button></div></header>
+      <header className={styles.header}><div className={styles.identity}><AnimatedAvatar state={motion} active={open} onFinished={() => setMotion('idle')} /><div><strong>Путеша</strong><span role="status">{busy ? 'Готовлю ответ…' : 'Мои путешествия'}</span></div></div><div className={styles.actions}><button type="button" aria-label="Поделиться перепиской" title="Поделиться" disabled={sharing || busy || !messages.some(message => message.role === 'user')} onClick={() => void share()}><ShareNetwork size={21} /></button><button type="button" aria-label="Свернуть Путешу" onClick={close}><X size={23} /></button></div></header>
       <div className={styles.log} ref={log} aria-label="Переписка">
         {!messages.length && !restoring && <div className={styles.welcome}><img src={`${assets}/idle.png`} alt="Путеша — ваш попутчик" /><h2>Куда отправимся?</h2><p>Расскажите, какую поездку задумали. Помогу разобраться с вариантами и найти тур или отель.</p><div className={styles.suggestions}>{['Хочу к морю', 'Помоги выбрать направление'].map(text => <button key={text} type="button" onClick={() => { setDraft(text); input.current?.focus(); }}>{text}</button>)}</div></div>}
         {restoring && <p className={styles.info} role="status">Открываю переписку…</p>}
-        {messages.map((message, index) => <div key={index} ref={index === lastAssistant ? latest : undefined} className={message.role === 'user' ? styles.userTurn : styles.assistantTurn}><p className={message.role === 'user' ? styles.userMessage : styles.assistantMessage}>{message.text}</p>{index === lastAssistant && !busy && motion === 'done' && <SearchMotion state="done" active={open} />}{message.offers?.length ? <div className={styles.offers}><small>Цены и наличие — на момент ответа</small>{message.offers.map((offer, offerIndex) => <TourCard key={offerIndex} offer={offer} />)}</div> : null}</div>)}
-        {busy && <div role="status"><SearchMotion state={motion} active={open} /></div>}
+        {messages.map((message, index) => <div key={index} ref={index === lastAssistant ? latest : undefined} className={message.role === 'user' ? styles.userTurn : styles.assistantTurn}><p className={message.role === 'user' ? styles.userMessage : styles.assistantMessage}>{message.text}</p>{message.offers?.length ? <div className={styles.offers}><small>Цены и наличие — на момент ответа</small>{message.offers.map((offer, offerIndex) => <TourCard key={offerIndex} offer={offer} />)}</div> : null}</div>)}
         {error && <div className={styles.error} role="alert">{error}{!messages.length && <button type="button" onClick={() => void restore()}>Повторить загрузку</button>}</div>}
         {shareStatus && <p className={styles.info} role="status">{shareStatus}</p>}{shareUrl && <input className={styles.shareLink} aria-label="Ссылка на копию переписки" readOnly value={shareUrl} onFocus={event => event.target.select()} />}
       </div>
-      {questionField(false)}<p className={styles.footnote}>Переписка сохраняется. Цены проверяйте при бронировании.</p>
+      {questionField(false)}
     </section>
   </aside>;
 }
