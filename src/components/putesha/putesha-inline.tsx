@@ -1,67 +1,210 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { PaperPlaneTilt, ShareNetwork, X } from '@phosphor-icons/react';
 import styles from './putesha-inline.module.css';
+import { requestChat } from './chat-api';
+import { LEGAL_DOCS } from '@/lib/constants';
 
-/** Same-origin chat frame uses the existing signed session and server engine. */
-export function PuteshaInline() {
-  const frame = useRef<HTMLIFrameElement>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const ready = useRef(false);
-  const [height, setHeight] = useState(240);
-  const [attempt, setAttempt] = useState(0);
-  const [unavailable, setUnavailable] = useState(false);
+type Leg = { direct?: boolean; flightNo?: string; airline?: { name?: string }; origin?: { code?: string }; destination?: { code?: string }; departure?: string; arrival?: string };
+type Offer = { name: string; city?: string; image?: string; stars?: number; rating?: number; date?: string; nights?: number; meal?: string; price: number; searchType?: string; url?: string; travelers?: { adults: number; kidsAges?: number[] }; flightProof?: { outbound: Leg; inbound: Leg; verifiedAt: string } };
+type Message = { role: 'user' | 'assistant'; text: string; offers?: Offer[] };
+type Reply = { human?: boolean; operator?: string; version?: string; callbackSent?: boolean; paused?: boolean; status?: string; messages?: Message[]; answer?: string; offers?: Offer[]; searched?: boolean; url?: string; error?: string };
+type Motion = 'idle' | 'busy' | 'done' | 'error';
+const assets = '/putesha-preview';
+const meals: Record<string, string> = { RO: 'Без питания', BB: 'Завтраки', HB: 'Завтрак и ужин', FB: 'Трёхразовое питание', AI: 'Всё включено', UAI: 'Ультра всё включено' };
+const date = (value?: string) => value ? new Date(`${value.slice(0, 10)}T12:00:00`).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+const https = (value?: string) => { try { return new URL(value || '').protocol === 'https:'; } catch { return false; } };
+const api = (body: object): Promise<Reply> => requestChat(body);
 
+function Avatar() { return <span className={styles.avatar}><img src={`${assets}/idle.png`} alt="" /></span>; }
+function AnimatedAvatar({ state, active, onFinished }: { state: Motion; active: boolean; onFinished: () => void }) {
+  const video = useRef<HTMLVideoElement>(null);
+  const [reduced, setReduced] = useState(true);
   useEffect(() => {
-    function measure(event: MessageEvent) {
-      if (event.origin !== window.location.origin || event.source !== frame.current?.contentWindow || event.data?.type !== 'putesha:resize') return;
-      const value = event.data.height;
-      if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return;
-      ready.current = true;
-      if (timer.current) clearTimeout(timer.current);
-      setUnavailable(false);
-      setHeight(Math.min(16000, Math.max(120, Math.ceil(value))));
-    }
-    window.addEventListener('message', measure);
-    frame.current?.contentWindow?.postMessage({ type: 'putesha:measure' }, window.location.origin);
-    return () => { window.removeEventListener('message', measure); if (timer.current) clearTimeout(timer.current); };
+    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const update = () => setReduced(media.matches);
+    update(); media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
   }, []);
+  useEffect(() => {
+    const element = video.current;
+    if (!element || !active || reduced) { element?.pause(); return; }
+    if (state === 'error' || state === 'idle') { element.pause(); element.currentTime = 0; return; }
+    element.currentTime = state === 'done' ? 4.9 : 0;
+    void element.play().catch(() => {});
+  }, [state, reduced, active]);
+  useEffect(() => {
+    const stop = () => { if (document.hidden) video.current?.pause(); else if (active && !reduced && state === 'busy') void video.current?.play().catch(() => {}); };
+    document.addEventListener('visibilitychange', stop);
+    return () => document.removeEventListener('visibilitychange', stop);
+  }, [state, reduced, active]);
+  return <span className={styles.animatedAvatar}>
+    {reduced ? <img src={`${assets}/idle.png`} alt="" /> : <video ref={video} muted playsInline preload="auto" poster={`${assets}/idle.png`} aria-label={state === 'done' ? 'Путеша показывает класс' : state === 'busy' ? 'Путеша ищет за ноутбуком' : 'Путеша'} onEnded={() => { if (state === 'done') onFinished(); }} onTimeUpdate={() => { const element = video.current; if (element && state === 'busy' && element.currentTime >= 4.7) element.currentTime = 1.65; }}><source src={`${assets}/search.mp4`} type="video/mp4" /></video>}
+    <span className={styles.laptop} data-visible={state === 'busy'} aria-hidden="true"><svg viewBox="0 0 36 24" fill="none"><rect x="6" y="2" width="24" height="16" rx="2" fill="#0c2461" stroke="#faf7f1" strokeWidth="1.5" /><path d="M2 19h32l-3 4H5z" fill="#0c2461" stroke="#faf7f1" strokeWidth="1" /><circle cx="18" cy="10" r="2" fill="#f4a102" /></svg></span>
+  </span>;
+}
+function TourCard({ offer }: { offer: Offer }) {
+  const proof = offer.flightProof;
+  return <article className={styles.hotel}>
+    {https(offer.image) && <img className={styles.photo} src={offer.image} alt={offer.name} loading="lazy" referrerPolicy="no-referrer" />}
+    <div className={styles.hotelBody}><div className={styles.hotelMeta}>{offer.city}{offer.stars ? <span className={styles.stars}> {'★'.repeat(Math.min(5, Math.max(0, offer.stars)))}</span> : null}{offer.rating ? <span className={styles.rating}> {offer.rating} / 10</span> : null}</div>
+    <h3>{offer.name}</h3><p className={styles.facts}>{date(offer.date)} · {offer.nights} ночей{offer.travelers ? ` · ${offer.travelers.adults} взрослых${offer.travelers.kidsAges?.length ? ' · дети: ' + offer.travelers.kidsAges.map(age => `${age} лет`).join(', ') : ' · без детей'}` : ''}</p>
+    {offer.meal && <p className={styles.facts}>{meals[offer.meal] || offer.meal}</p>}
+    {proof?.outbound?.direct === true && proof?.inbound?.direct === true && <div className={styles.flights}><strong>Прямые туда и обратно</strong>{([['Туда', proof.outbound], ['Обратно', proof.inbound]] as const).map(([label, leg]) => <p key={label}>{label}: {leg.origin?.code} → {leg.destination?.code} · {leg.flightNo}<br /><span>{date(leg.departure)} {leg.departure?.slice(11, 16)} → {date(leg.arrival)} {leg.arrival?.slice(11, 16)} · {leg.airline?.name}</span></p>)}<small>Время местное · проверено {new Date(proof.verifiedAt).toLocaleString('ru-RU')}</small></div>}
+    <div className={styles.priceRow}><div><strong>{Number(offer.price).toLocaleString('ru-RU')} ₽</strong><span>{offer.searchType === 'package' ? 'за тур' : 'за проживание'}</span></div>{https(offer.url) && <a href={offer.url} target="_blank" rel="noopener noreferrer">К бронированию</a>}</div></div>
+  </article>;
+}
 
-  function loaded() {
-    frame.current?.contentWindow?.postMessage({ type: 'putesha:measure' }, window.location.origin);
-    if (timer.current) clearTimeout(timer.current);
-    if (!ready.current) timer.current = setTimeout(() => setUnavailable(true), 12000);
-  }
-
-  function retry() {
-    ready.current = false;
-    setUnavailable(false);
-    setAttempt(value => value + 1);
-  }
-
-  return (
-    <section className={styles.section} aria-labelledby="putesha-heading" id="putesha">
-      <div className="shell">
-        <div className={styles.content}>
-          <h2 id="putesha-heading" className={styles.title}>Куда хотите поехать?</h2>
-          <p className={styles.description}>Расскажите Путеше о поездке — он поможет выбрать направление, найти тур или отель.</p>
-          {unavailable && <div className={styles.error} role="status">Не удалось загрузить Путешу. <button onClick={retry} type="button">Попробовать ещё раз</button></div>}
-          <iframe
-            key={attempt}
-            ref={frame}
-            className={styles.frame}
-            src={`/putesha/?embed=1&attempt=${attempt}`}
-            title="Разговор с Путешей — подбор путешествия"
-            loading="lazy"
-            allow="clipboard-write"
-            referrerPolicy="no-referrer"
-            onLoad={loaded}
-            onError={() => setUnavailable(true)}
-            style={{ height }}
-          />
-          <p className={styles.note}>Можно писать своими словами. Переписка сохранится в этом браузере.</p>
-        </div>
+export function PuteshaInline() {
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [restoring, setRestoring] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [longWait, setLongWait] = useState(false);
+  useEffect(() => {
+    if (!busy) { setLongWait(false); return; }
+    const timer = setTimeout(() => setLongWait(true), 25_000);
+    return () => clearTimeout(timer);
+  }, [busy]);
+  const [motion, setMotion] = useState<Motion>('idle');
+  const [error, setError] = useState('');
+  const [human, setHuman] = useState(false);
+  const [operator, setOperator] = useState<string>();
+  const [callbackOpen, setCallbackOpen] = useState(false);
+  const [callbackSent, setCallbackSent] = useState(false);
+  const [callbackBusy, setCallbackBusy] = useState(false);
+  const [phone, setPhone] = useState('');
+  const [consent, setConsent] = useState(false);
+  const version = useRef<string | undefined>(undefined);
+  const polling = useRef(false);
+  const revision = useRef(0);
+  const [sharing, setSharing] = useState(false);
+  const [shareUrl, setShareUrl] = useState('');
+  const [shareStatus, setShareStatus] = useState('');
+  const pending = useRef<{ question: string; requestId: string } | null>(null);
+  const log = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const entry = useRef<HTMLTextAreaElement>(null);
+  const locked = useRef(false);
+  const latest = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const resize = () => {
+      for (const element of [entry.current, input.current]) {
+        if (!element || !element.getClientRects().length) continue;
+        element.style.height = 'auto';
+        const style = window.getComputedStyle(element);
+        const maximum = parseFloat(style.maxHeight) || 148;
+        const minimum = parseFloat(style.minHeight) || 44;
+        element.style.height = `${Math.min(maximum, Math.max(minimum, element.scrollHeight))}px`;
+        element.style.overflowY = element.scrollHeight > maximum ? 'auto' : 'hidden';
+      }
+    };
+    resize();
+    window.addEventListener('resize', resize);
+    return () => window.removeEventListener('resize', resize);
+  }, [draft, open]);
+  const restore = async () => {
+    setRestoring(true); setError('');
+    try { const result = await api({ action: 'history' }); setMessages(result.messages || []); setHuman(!!result.human); setOperator(result.operator); version.current = result.version; setCallbackSent(!!result.callbackSent); }
+    catch (e) { setError(e instanceof Error ? e.message : 'Не удалось открыть историю.'); }
+    finally { setRestoring(false); }
+  };
+  useEffect(() => { void restore(); }, []);
+  useEffect(() => {
+    if (!open) return;
+    const update = async () => {
+      if (document.hidden || locked.current || polling.current) return;
+      polling.current = true;
+      const epoch = revision.current;
+      try {
+        const status = await api({ action: 'updates' });
+        if (!locked.current && epoch === revision.current && (status.version !== version.current || !!status.human !== human)) {
+          const result = await api({ action: 'history' });
+          if (!locked.current && epoch === revision.current) { setMessages(result.messages || []); setHuman(!!result.human); setOperator(result.operator); version.current = result.version; setCallbackSent(!!result.callbackSent); }
+        }
+      } catch { /* A temporary update failure must not discard the current conversation. */ }
+      finally { polling.current = false; }
+    };
+    const timer = setInterval(() => { void update(); }, 4000);
+    document.addEventListener('visibilitychange', update);
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', update); };
+  }, [open, human]);
+  useEffect(() => { const show = () => { if (location.hash === '#putesha') setOpen(true); }; show(); window.addEventListener('hashchange', show); return () => window.removeEventListener('hashchange', show); }, []);
+  useEffect(() => {
+    if (!open) return;
+    input.current?.focus({ preventScroll: true });
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') { setOpen(false); entry.current?.focus({ preventScroll: true }); } };
+    window.addEventListener('keydown', escape);
+    const mobile = window.matchMedia('(max-width: 600px)').matches;
+    const original = document.body.style.overflow;
+    if (mobile) document.body.style.overflow = 'hidden';
+    return () => { window.removeEventListener('keydown', escape); if (mobile) document.body.style.overflow = original; };
+  }, [open]);
+  useEffect(() => { if (open && log.current) { if (busy) log.current.scrollTop = log.current.scrollHeight; else latest.current?.scrollIntoView({ block: 'start', behavior: 'instant' }); } }, [open, messages, busy]);
+  const close = () => { setOpen(false); requestAnimationFrame(() => entry.current?.focus({ preventScroll: true })); };
+  const send = async () => {
+    const question = draft.trim();
+    if (!question || locked.current || restoring) return;
+    revision.current++; locked.current = true; setOpen(true); setError(''); setShareStatus(''); setDraft(''); setBusy(true); setMotion(human ? 'idle' : 'busy');
+    if (!pending.current || pending.current.question !== question) pending.current = { question, requestId: crypto.randomUUID() };
+    setMessages(previous => [...previous, { role: 'user', text: question }]);
+    try {
+      const result = await api({ action: 'message', ...pending.current });
+      setHuman(!!result.human); setOperator(result.operator);
+      if (!result.human) setMessages(previous => [...previous, { role: 'assistant', text: result.answer || '', ...(result.searched ? { offers: result.offers || [] } : {}) }]);
+      pending.current = null;
+      setMotion(result.human || (result.searched && !result.offers?.length) ? 'idle' : 'done');
+    } catch (e) {
+      setMessages(previous => previous.slice(0, -1)); setDraft(question); setMotion('error');
+      setError(e instanceof Error ? e.message : 'Не получилось получить ответ.');
+    } finally { locked.current = false; setBusy(false); input.current?.focus({ preventScroll: true }); }
+  };
+  const requestCallback = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!consent || callbackBusy || callbackSent) return;
+    setCallbackBusy(true); setError('');
+    try {
+      const result = await api({ action: 'callback', phone, consent: true });
+      if (result.status !== 'sent') throw new Error('Не удалось передать заявку. Попробуйте ещё раз.');
+      setCallbackSent(true); setCallbackOpen(false); setPhone(''); setConsent(false);
+    } catch (e) { setError(e instanceof Error ? e.message : 'Не удалось заказать звонок.'); }
+    finally { setCallbackBusy(false); }
+  };
+  const share = async () => {
+    if (!window.confirm('Создать ссылку на копию переписки? Её сможет прочитать любой, у кого есть ссылка.')) return;
+    setSharing(true); setShareStatus('');
+    try { const result = await api({ action: 'share' }); if (!result.url) throw new Error('Ссылка не получена.'); setShareUrl(result.url); try { await navigator.clipboard.writeText(result.url); setShareStatus('Ссылка скопирована'); } catch { setShareStatus('Скопируйте ссылку ниже'); } }
+    catch (e) { setShareStatus(e instanceof Error ? e.message : 'Не удалось создать ссылку.'); }
+    finally { setSharing(false); }
+  };
+  const questionField = (inline: boolean) => <form className={inline ? styles.entryForm : styles.composer} onSubmit={event => { event.preventDefault(); void send(); }}>
+    {inline && <button className={styles.intro} type="button" onClick={() => setOpen(true)} aria-label="Открыть переписку с Путешей"><Avatar /><span><strong>Путеша</strong></span></button>}
+    <label className={styles.srOnly} htmlFor={inline ? 'putesha-entry' : 'putesha-question'}>Сообщение Путеше</label>
+    <textarea id={inline ? 'putesha-entry' : 'putesha-question'} ref={inline ? entry : input} rows={1} value={draft} maxLength={1500} placeholder={inline ? 'Куда хотите поехать?' : human ? `Сообщение ${operator || 'менеджеру'}…` : 'Уточнить пожелания…'} onChange={event => setDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send(); } }} />
+    <button className={styles.send} type="submit" aria-label={busy ? 'Путеша готовит ответ' : 'Отправить сообщение'} title="Отправить" disabled={busy || restoring || !draft.trim()}><PaperPlaneTilt size={21} weight="fill" aria-hidden="true" /></button>
+  </form>;
+  const lastAssistant = messages.map(message => message.role).lastIndexOf('assistant');
+  return <aside className={styles.widget} aria-label="Помощник Путеша">
+    {!open && <div className={styles.entry}>{questionField(true)}</div>}
+    <section className={styles.panel} hidden={!open} role="dialog" aria-modal="false" aria-label="Разговор с Путешей" id="putesha-panel">
+      <header className={styles.header}><div className={styles.identity}><AnimatedAvatar state={motion} active={open} onFinished={() => setMotion('idle')} /><div><strong>Путеша</strong><span role="status">{busy ? human ? 'Передаю сообщение…' : longWait ? 'Ответ задерживается…' : 'Готовлю ответ…' : human ? `В чате ${operator || 'менеджер'}` : 'Мои путешествия'}</span></div></div><div className={styles.actions}><button type="button" aria-label="Поделиться перепиской" title="Поделиться" disabled={sharing || busy || !messages.some(message => message.role === 'user')} onClick={() => void share()}><ShareNetwork size={21} /></button><button type="button" aria-label="Свернуть Путешу" onClick={close}><X size={23} /></button></div></header>
+      <div className={styles.log} ref={log} aria-label="Переписка">
+        {!messages.length && !restoring && <div className={styles.welcome}><img src={`${assets}/idle.png`} alt="Путеша — ваш попутчик" /><h2>Куда отправимся?</h2><p>Расскажите, какую поездку задумали. Помогу разобраться с вариантами и найти тур или отель.</p><div className={styles.suggestions}>{['Хочу к морю', 'Помоги выбрать направление'].map(text => <button key={text} type="button" onClick={() => { setDraft(text); input.current?.focus(); }}>{text}</button>)}</div></div>}
+        {restoring && <p className={styles.info} role="status">Открываю переписку…</p>}
+        {messages.map((message, index) => <div key={index} ref={index === lastAssistant ? latest : undefined} className={message.role === 'user' ? styles.userTurn : styles.assistantTurn}><p className={message.role === 'user' ? styles.userMessage : styles.assistantMessage}>{message.text}</p>{message.offers?.length ? <div className={styles.offers}><small>Цены и наличие — на момент ответа</small>{message.offers.map((offer, offerIndex) => <TourCard key={offerIndex} offer={offer} />)}</div> : null}</div>)}
+        {error && <div className={styles.error} role="alert">{error}{!messages.length && <button type="button" onClick={() => void restore()}>Повторить загрузку</button>}</div>}
+        {shareStatus && <p className={styles.info} role="status">{shareStatus}</p>}{shareUrl && <input className={styles.shareLink} aria-label="Ссылка на копию переписки" readOnly value={shareUrl} onFocus={event => event.target.select()} />}
       </div>
+      {callbackOpen && <form className={styles.callback} onSubmit={event => void requestCallback(event)}>
+        <label htmlFor="putesha-phone">Телефон для звонка</label>
+        <input id="putesha-phone" type="tel" autoComplete="tel" required maxLength={24} placeholder="+7 999 123-45-67" value={phone} onChange={event => setPhone(event.target.value)} />
+        <label className={styles.consent}><input type="checkbox" required checked={consent} onChange={event => setConsent(event.target.checked)} /><span>Даю <a href={LEGAL_DOCS.personalData.url} target="_blank" rel="noopener noreferrer">согласие на обработку персональных данных</a> и принимаю <a href={LEGAL_DOCS.privacy.url} target="_blank" rel="noopener noreferrer">политику конфиденциальности</a> для обратного звонка.</span></label>
+        <div><button type="submit" disabled={!consent || callbackBusy}>{callbackBusy ? 'Отправляем…' : 'Заказать звонок'}</button><button type="button" disabled={callbackBusy} onClick={() => setCallbackOpen(false)}>Отмена</button></div>
+      </form>}
+      <div className={styles.service}>{callbackSent ? <span role="status">Заявка на звонок передана менеджеру</span> : <button type="button" onClick={() => setCallbackOpen(value => !value)}>{human ? 'Заказать звонок' : 'Связаться с менеджером'}</button>}</div>
+      {questionField(false)}
     </section>
-  );
+  </aside>;
 }
