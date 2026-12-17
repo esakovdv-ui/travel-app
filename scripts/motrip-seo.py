@@ -58,12 +58,13 @@ def check(url):
         return 'HTTP ' + str(getattr(exc, 'code', 'недоступен'))
 
 
-def audit():
+def audit(urls):
     try:
         doc = ET.fromstring(read(ROOT + 'sitemap.xml')[0])
-        urls = list(dict.fromkeys(e.text for e in doc.findall('./{*}url/{*}loc')))
-        if ROOT not in urls or any(not u.startswith(ROOT) for u in urls):
+        found = list(dict.fromkeys(e.text for e in doc.findall('./{*}url/{*}loc')))
+        if ROOT not in found or any(not u.startswith(ROOT) for u in found):
             raise ValueError('invalid sitemap')
+        urls.extend(found)
         sample = urls[:100]
         with concurrent.futures.ThreadPoolExecutor(4) as pool:
             issues = [f'{urlsplit(u).path[:65]} — {v}' for u, v in zip(sample, pool.map(check, sample)) if v]
@@ -93,34 +94,30 @@ def send(text):
 
 def run(mode, now):
     day = now.date().isoformat()
-    source = STATE / (day + '.txt')
     receipt = STATE / (day + '.json')
-    if mode == 'stage':
-        text = sys.stdin.read(3001).strip()
-        if not 30 <= len(text) <= 2900 or 'Google' not in text or 'Яндекс' not in text:
-            raise ValueError('Invalid report')
-        save(source, text)
-        print(day, 'staged', len(text))
-        return
-    if mode not in ('preview', 'weekly', 'send'):
+    if mode not in ('preview', 'weekly'):
         raise ValueError('Invalid mode')
-    if mode == 'weekly' and (now.weekday() != 0 or now.hour < 10):
-        return
-    full = source.exists()
-    previous = json.loads(receipt.read_text()) if receipt.exists() else {}
-    if previous and (previous['full'] or not full) and mode != 'preview':
-        print(day, 'already sent')
-        return
-    title = 'Дополнение к SEO-отчёту' if previous else 'SEO-отчёт'
-    content = source.read_text() if full else 'Сводка Яндекса и Google за сегодня не поступила. Проверьте запуск Codex и доступ к кабинетам. Данные за прошлые периоды не подставлены.'
-    message = f'{title} · motrip.ru · {now:%d.%m.%Y}\n\n{content}\n\n{audit()}'
+    if mode == 'weekly':
+        if now.weekday() != 0 or now.hour < 10 or receipt.exists():
+            return
+    urls = []
+    technical = audit(urls)
+    try:
+        # Python -I excludes the script directory. Only import from the root-owned installation.
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from motrip_search import report
+        content, errors = report(now, urls)
+    except Exception as exc:
+        content = 'Не удалось собрать статистику API. Проверьте серверный модуль.'
+        errors = [type(exc).__name__]
+    message = f'SEO-отчёт · motrip.ru · {now:%d.%m.%Y}\n\n{content}\n\n{technical}'
     if mode == 'preview':
         print(message)
         return
     mid = send(message)
-    record = dict(full=full, message_id=mid, time=now.isoformat(), previous_id=previous.get('message_id'))
+    record = dict(full=not errors, message_id=mid, time=now.isoformat(), errors=errors)
     save(receipt, json.dumps(record))
-    print(day, 'accepted', mid, 'full', full)
+    print(day, 'accepted', mid, 'API errors', errors)
 
 
 if __name__ == '__main__':
