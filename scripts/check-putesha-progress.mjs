@@ -38,6 +38,6 @@ await Promise.all([response, (async () => {
 const result = await response;
 assert.equal((await call(cookie, progress)).stage, null);
 assert.ok(result.answer?.length);
-assert.ok(!/техническая ошибка/i.test(result.answer));
+assert.ok(!/техническая ошибка|слишком много запросов/i.test(result.answer));
 assert.ok(stages.size);
 console.log('Verified isolation and cleanup. Search:', result.searched, 'offers:', result.offers?.length);
