@@ -104,10 +104,10 @@ export async function checkStatus(requestId: string) {
 }
 
 // 3. Получить список отелей
-export async function getHotels(requestId: string) {
+export async function getHotels(requestId: string, signal?: AbortSignal) {
   const res = await fetch(
     `${BASE_URL}/search/get_grouped_hotels?request_id=${encodeURIComponent(requestId)}`,
-    { headers: HEADERS }
+    { headers: HEADERS, signal }
   );
   if (!res.ok) throw new Error(`Get hotels failed: ${res.status}`);
   return res.json();
