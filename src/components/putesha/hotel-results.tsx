@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
-import { CaretDown, CaretUp, Check, MapTrifold, Scales, X } from '@phosphor-icons/react';
+import { CaretDown, CaretUp, Check, List, MapTrifold, Scales } from '@phosphor-icons/react';
 import type { Offer } from './putesha-inline';
 import s from './hotels.module.css';
 
@@ -28,7 +28,7 @@ export function HotelResults({
   compare?: (q: string) => void;
   disabled: boolean;
 }) {
-  const modal = useRef<HTMLDialogElement>(null);
+  const section = useRef<HTMLElement>(null);
   const [choosing, choose] = useState(false);
   const [picked, pick] = useState<number[]>([]);
   const [expanded, expand] = useState<number>();
@@ -36,12 +36,14 @@ export function HotelResults({
   const [current, select] = useState(0);
   const [points, setPoints] = useState<Record<number, [number, number]>>({});
   const [loading, load] = useState(false);
+  const [unavailable, setUnavailable] = useState(false);
   const [failed, fail] = useState(false);
   const possible = offers.some((o) => (o.lat != null && o.long != null) || (o.id && source(o)));
   const openMap = async () => {
     expand(undefined);
+    setUnavailable(false);
     showMap(true);
-    modal.current?.showModal();
+    section.current?.scrollIntoView({ block: 'start' });
     if (loading || (Object.keys(points).length && !failed)) return;
     load(true);
     fail(false);
@@ -79,64 +81,62 @@ export function HotelResults({
         }
       }),
     );
+    if (!Object.keys(found).length) {
+      setUnavailable(true);
+      showMap(false);
+    }
     setPoints(found);
     select(found[current] ? current : Number(Object.keys(found)[0] || 0));
     load(false);
   };
   const submit = () => {
-    modal.current?.close();
+    showMap(false);
     pick([]);
     choose(false);
     compare?.(comparisonQuestion(offers, picked));
   };
-  const actions = (inMap = false) => (
+  const actions = (
     <div className={s.tools}>
-      {inMap ? (
-        <button onClick={() => modal.current?.close()}>К списку</button>
-      ) : (
-        possible && (
-          <button onClick={openMap}>
-            <MapTrifold size={18} />
-            Карта
-          </button>
-        )
-      )}
-      {compare && offers.length > 1 && (
-        <>
-          {choosing && (
-            <button
-              aria-label="Отменить выбор"
-              onClick={() => {
-                choose(false);
-                pick([]);
-              }}
-            >
-              <X size={16} />
-            </button>
-          )}
+      {possible && (
+        <div role="group" aria-label="Вид подборки" className={s.switcher}>
           <button
-            className={picked.length >= 2 ? s.go : ''}
-            disabled={disabled || (choosing && picked.length < 2)}
+            aria-pressed={!map}
             onClick={() => {
+              showMap(false);
               expand(undefined);
-              if (choosing) submit();
-              else choose(true);
             }}
           >
-            {!choosing && <Scales size={18} />}
-            {choosing
-              ? picked.length >= 2
-                ? 'Сравнить · ' + picked.length
-                : picked.length
-                  ? 'Ещё один'
-                  : 'Выберите 2–3'
-              : 'Сравнить'}
+            <List size={16} />
+            Список
           </button>
-        </>
+          <button
+            aria-pressed={map}
+            onClick={() => {
+              if (!map) void openMap();
+            }}
+          >
+            <MapTrifold size={16} />
+            Карта
+          </button>
+        </div>
+      )}
+      {compare && offers.length > 1 && (
+        <button
+          className={s.mode}
+          disabled={!choosing && disabled}
+          onClick={() => {
+            expand(undefined);
+            pick([]);
+            choose(!choosing);
+          }}
+        >
+          {!choosing && <Scales size={17} />}
+          {choosing ? 'Отмена' : 'Сравнить'}
+        </button>
       )}
     </div>
   );
-  const card = (i: number, inMap = false) => {
+  const card = (i: number) => {
     const o = offers[i],
       checked = picked.includes(i);
     const toggle = () =>
@@ -146,7 +146,9 @@ export function HotelResults({
         <button
           className={s.item}
           style={choosing ? undefined : { gridColumn: '1/-1', gridRow: 1, paddingRight: 28 }}
-          aria-expanded={expanded === i}
+          aria-expanded={choosing ? undefined : expanded === i}
+          aria-pressed={choosing ? checked : undefined}
+          disabled={choosing && !checked && picked.length === 3}
           onClick={() => {
             if (choosing) {
               toggle();
@@ -195,7 +197,7 @@ export function HotelResults({
             {expanded === i ? <CaretUp size={18} /> : <CaretDown size={18} />}
           </span>
         )}
-        {expanded === i && (!map || inMap) && <div className={s.details}>{detail(o)}</div>}
+        {expanded === i && <div className={s.details}>{detail(o)}</div>}
       </div>
     );
   };
@@ -213,58 +215,54 @@ export function HotelResults({
   const common = offers.every((o) => conditions(o) === conditions(offers[0]));
   const indices = Object.keys(points).map(Number);
   return (
-    <section className={s.results}>
-      <div className={choosing ? s.bottom : undefined}>{actions()}</div>
+    <section ref={section} className={s.results}>
+      <div className={choosing ? s.sticky : undefined}>{actions}</div>
       {common && <div className={s.note}>{conditions(offers[0])}</div>}
-      {offers.map((_, i) => card(i))}
+      {unavailable && !map && (
+        <div role="status" className={s.note}>
+          {failed
+            ? 'Не удалось загрузить карту. Попробуйте ещё раз.'
+            : 'Для этой подборки координаты больше недоступны. Обновите поиск, чтобы увидеть карту.'}
+        </div>
+      )}
+      {!map ? (
+        offers.map((_, i) => card(i))
+      ) : loading ? (
+        <p role="status">Нахожу отели на карте…</p>
+      ) : (
+        <>
+          <HotelMap
+            offers={offers}
+            points={points}
+            current={current}
+            select={(i) => {
+              select(i);
+              expand(undefined);
+            }}
+            render={card}
+          />
+          {indices.length !== offers.length && (
+            <div className={s.note}>
+              На карте {indices.length} из {offers.length}. Все варианты есть в списке.
+            </div>
+          )}
+        </>
+      )}
+      {choosing && compare && (
+        <div className={s.bottom}>
+          <span role="status">
+            {picked.length === 0
+              ? 'Выберите 2–3 отеля'
+              : picked.length === 1
+                ? 'Выберите ещё один'
+                : 'Выбрано ' + picked.length + ' из 3'}
+          </span>
+          <button disabled={disabled || picked.length < 2} onClick={submit}>
+            Сравнить{picked.length >= 2 ? ' · ' + picked.length : ''}
+          </button>
+        </div>
+      )}
       <div className={s.note}>Цены и наличие на момент ответа</div>
-
-      <dialog
-        ref={modal}
-        aria-label="Отели на карте"
-        className={s.dialog}
-        onClose={() => {
-          showMap(false);
-          expand(undefined);
-        }}
-      >
-        {map && (
-          <div className={s.sheet}>
-            <header>
-              <strong>
-                На карте · {indices.length} из {offers.length}
-              </strong>
-              <button aria-label="Закрыть карту" onClick={() => modal.current?.close()}>
-                <X size={21} />
-              </button>
-            </header>
-            {loading ? (
-              <p role="status">Нахожу отели на карте…</p>
-            ) : indices.length ? (
-              <HotelMap
-                offers={offers}
-                points={points}
-                current={current}
-                select={(i) => {
-                  select(i);
-                  expand(undefined);
-                }}
-                render={(i) => card(i, true)}
-              />
-            ) : (
-              <div className={s.empty}>
-                <p>
-                  {failed
-                    ? 'Не удалось загрузить координаты.'
-                    : 'В этой подборке нет доступных координат. Обновите поиск.'}
-                </p>
-                <button onClick={openMap}>Повторить</button>
-              </div>
-            )}
-            {actions(true)}
-          </div>
-        )}
-      </dialog>
     </section>
   );
 }

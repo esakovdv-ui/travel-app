@@ -1,12 +1,11 @@
-import { useEffect, useRef, type ReactNode } from 'react';
-import L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { loadYandexMaps, type Coordinates, type YandexMap } from '@/lib/yandex-maps';
 import type { Offer } from './putesha-inline';
 import s from './hotels.module.css';
 
 type Props = {
   offers: Offer[];
-  points: Record<number, [number, number]>;
+  points: Record<number, Coordinates>;
   current: number;
   select: (i: number) => void;
   render: (i: number) => ReactNode;
@@ -15,113 +14,181 @@ type Props = {
 export default function ResultsMap({ offers, points, current, select, render }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const rail = useRef<HTMLDivElement>(null);
-  const map = useRef<L.Map | null>(null);
-  const indices = Object.keys(points).map(Number);
-  const initial = useRef(current);
+  const selected = useRef(current);
   const handler = useRef(select);
+  const update = useRef<() => void>(() => {});
+  const [failed, fail] = useState(false);
+  const [attempt, retry] = useState(0);
+  const indices = Object.keys(points).map(Number);
   handler.current = select;
   useEffect(() => {
-    const el = host.current!;
-    const m = L.map(el, { zoomControl: false, attributionControl: false });
-    map.current = m;
-    const strip = rail.current!;
-    const index = Object.keys(points).indexOf(String(initial.current));
-    if (index >= 0) strip.scrollLeft = (strip.children[index] as HTMLElement).offsetLeft;
-    L.control.attribution({ prefix: false }).addTo(m);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>',
-    }).addTo(m);
-    m.fitBounds(Object.values(points), { padding: [60, 54], maxZoom: 16 });
-    const observer = new ResizeObserver(() => m.invalidateSize());
-    observer.observe(el);
-    return () => {
-      observer.disconnect();
-      m.remove();
-      map.current = null;
-    };
-  }, [points]);
+    selected.current = current;
+    update.current();
+  }, [current]);
   useEffect(() => {
-    const m = map.current!;
-    const layer = L.layerGroup().addTo(m);
-    const choose = (i: number) => {
-      handler.current(i);
-      const strip = rail.current!;
-      const item = strip.children[Object.keys(points).indexOf(String(i))] as HTMLElement;
-      strip.scrollLeft = item.offsetLeft;
+    const el = host.current!;
+    const strip = rail.current!;
+    const ids = Object.keys(points).map(Number);
+    const slide = (i: number) => {
+      const item = strip.children[ids.indexOf(i)] as HTMLElement;
+      if (item) strip.scrollLeft = item.offsetLeft;
     };
-    const draw = () => {
-      layer.clearLayers();
-      const bounds: L.Bounds[] = [];
-      const size = m.getSize();
-      for (const i of [
-        current,
-        ...Object.keys(points)
-          .map(Number)
-          .filter((n) => n !== current),
-      ]) {
-        const p = m.latLngToContainerPoint(points[i]);
-        if (p.x < 0 || p.y < 0 || p.x > size.x || p.y > size.y) continue;
-        const label = Number(offers[i].price).toLocaleString('ru-RU') + ' ₽';
-        const w = Math.max(86, label.length * 9 + 16);
-        let x = Math.max(4, Math.min(p.x - w / 2, size.x - w - 4));
-        let y = p.y - 41;
-        let placed = false;
-        for (const dy of [-41, 6, -82, 47, -123, 88]) {
-          for (const dx of [0, -w - 5, w + 5]) {
-            const a = Math.max(4, Math.min(p.x - w / 2 + dx, size.x - w - 4)),
-              b = p.y + dy;
-            const rect = L.bounds([a - 2, b - 2], [a + w + 2, b + 38]);
-            if (b < 2 || b + 36 > size.y - 18 || bounds.some((r) => r.intersects(rect))) continue;
-            x = a;
-            y = b;
-            placed = true;
-            bounds.push(rect);
-            break;
-          }
-          if (placed) break;
+    slide(selected.current);
+    let stopped = false;
+    let instance: YandexMap | undefined;
+    let observer: ResizeObserver | undefined;
+    const key = process.env.NEXT_PUBLIC_YANDEX_MAPS_KEY;
+    if (!key) {
+      fail(true);
+      return;
+    }
+    const started = Date.now();
+    loadYandexMaps(key)
+      .catch(async (error) => {
+        if (stopped || Date.now() - started > 5000) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 600));
+        if (stopped) throw error;
+        return loadYandexMaps(key);
+      })
+      .then((api) => {
+        if (stopped) return;
+        const coords = Object.values(points);
+        const map = new api.Map(el, { center: coords[0], zoom: 14, controls: ['zoomControl'] });
+        instance = map;
+        map.behaviors.disable('scrollZoom');
+        const lat = coords.map((c) => c[0]),
+          lon = coords.map((c) => c[1]);
+        if (coords.some(([a, b]) => a !== lat[0] || b !== lon[0])) {
+          map.setBounds(
+            [
+              [Math.min(...lat), Math.min(...lon)],
+              [Math.max(...lat), Math.max(...lon)],
+            ],
+            { zoomMargin: 50, checkZoomRange: true },
+          );
         }
-        const color = current === i ? '#181c24' : '#606675';
-        if (placed)
-          L.polyline([points[i], m.containerPointToLatLng([x + w / 2, y + 18])], {
-            color,
-            weight: 1.5,
-            interactive: false,
-          }).addTo(layer);
-        L.circleMarker(points[i], {
-          color: '#fff',
-          weight: 1.5,
-          fillColor: color,
-          fillOpacity: 1,
-          radius: placed ? 4 : 8,
-        })
-          .on('click', () => choose(i))
-          .addTo(layer);
-        if (placed)
-          L.marker(points[i], {
-            title: offers[i].name,
-            icon: L.divIcon({
-              className: s.pin + (current === i ? ' ' + s.active : ''),
-              html: label,
-              iconSize: [w, 36],
-              iconAnchor: [p.x - x, p.y - y],
-            }),
-          })
-            .on('click', () => choose(i))
-            .addTo(layer);
-      }
-    };
-    m.panInside(points[current], { padding: [52, 54], animate: false });
-    draw();
-    m.on('moveend resize', draw);
+        const project = (i: number) => {
+          const [x, y] = map.options.get('projection').toGlobalPixels(points[i], map.getZoom());
+          const [cx, cy] = map.getGlobalPixelCenter();
+          return [x - cx + el.clientWidth / 2, y - cy + el.clientHeight / 2];
+        };
+        const draw = () => {
+          if (stopped) return;
+          map.geoObjects.removeAll();
+          const taken: number[][] = [];
+          for (const i of [selected.current, ...ids.filter((n) => n !== selected.current)]) {
+            const [x, y] = project(i);
+            const active = selected.current === i;
+            const price = Number(offers[i].price).toLocaleString('ru-RU') + ' ₽';
+            const width = Math.max(80, price.length * 8 + 16);
+            let offset: [number, number] | undefined;
+            for (const [dx, dy] of [
+              [0, 0],
+              [0, -38],
+              [0, 38],
+              [width + 4, 0],
+              [-width - 4, 0],
+              [0, 76],
+              [0, -76],
+              [-width - 4, -38],
+              [width + 4, -38],
+              [-width - 4, 38],
+              [width + 4, 38],
+              [-width - 4, -76],
+              [width + 4, -76],
+            ]) {
+              const left = Math.round(Math.max(4, Math.min(x + dx - width / 2, el.clientWidth - width - 4)));
+              const top = Math.round(Math.max(4, Math.min(el.clientHeight - 68, y + dy - 16)));
+              if (
+                top < 3 ||
+                top + 32 > el.clientHeight - 25 ||
+                x < 0 ||
+                x > el.clientWidth ||
+                y < 0 ||
+                y > el.clientHeight
+              )
+                continue;
+              if (
+                taken.some(([a, b, w]) => left < a + w + 3 && left + width > a - 3 && Math.abs(top - b) < 36)
+              )
+                continue;
+              taken.push([left, top, width]);
+              offset = [Math.round(left - x), Math.round(top - y)];
+              break;
+            }
+            const [left, top] = offset ?? [-7, -7];
+            const w = offset ? width : 14,
+              h = offset ? 32 : 14;
+            const dx = left + w / 2,
+              dy = top + h / 2;
+            const line =
+              Math.hypot(dx, dy) > 18
+                ? `<i style="position:absolute;left:0;top:0;width:${Math.hypot(dx, dy)}px;height:2px;background:#243244;transform-origin:0 0;transform:rotate(${Math.atan2(dy, dx)}rad)"></i><i style="position:absolute;left:-4px;top:-4px;width:8px;height:8px;border-radius:50%;background:#243244"></i>`
+                : '';
+            const marker = new api.Placemark(
+              points[i],
+              { iconContent: price, hintContent: '' },
+              {
+                iconLayout: api.templateLayoutFactory.createClass(
+                  `${line}<span class="${s.pin} ${active ? s.active : ''}" style="left:${left}px;top:${top}px;width:${w}px;height:${h}px">${offset ? '$[properties.iconContent]' : ''}</span>`,
+                ),
+                iconShape: {
+                  type: 'Rectangle',
+                  coordinates: [
+                    [left, top],
+                    [left + w, top + h],
+                  ],
+                },
+                zIndex: active ? 1000 : offset ? 100 : 10,
+              },
+            );
+            marker.events.add('click', () => {
+              slide(i);
+              handler.current(i);
+            });
+            map.geoObjects.add(marker);
+          }
+        };
+        update.current = () => {
+          const [x, y] = project(selected.current);
+          if (x < 38 || x > el.clientWidth - 38 || y < 24 || y > el.clientHeight - 44)
+            map.setCenter(points[selected.current], map.getZoom());
+          draw();
+        };
+        map.events.add('boundschange', draw);
+        observer = new ResizeObserver(() => {
+          map.container.fitToViewport();
+          draw();
+        });
+        observer.observe(el);
+        draw();
+      })
+      .catch(() => {
+        if (!stopped) fail(true);
+      });
     return () => {
-      m.off('moveend resize', draw);
-      layer.remove();
+      stopped = true;
+      observer?.disconnect();
+      update.current = () => {};
+      instance?.destroy();
     };
-  }, [points, current, offers]);
+  }, [points, offers, attempt]);
   return (
     <>
-      <div className={s.map} ref={host} />
+      <div hidden={failed} className={s.map} ref={host} aria-label="Яндекс Карты" />
+      {failed && (
+        <div className={s.empty}>
+          <p>Яндекс Карты не загрузились. Отели доступны в списке.</p>
+          <button
+            onClick={() => {
+              fail(false);
+              retry((n) => n + 1);
+            }}
+          >
+            Повторить
+          </button>
+        </div>
+      )}
       <div
         className={s.rail}
         ref={rail}
