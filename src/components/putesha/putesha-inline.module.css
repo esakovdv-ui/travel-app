@@ -46,3 +46,18 @@
 .callback button { padding: 9px 12px; border: 0; border-radius: 8px; font: inherit; background: #0c2461; color: white; cursor: pointer; }
 .callback button[type="button"] { background: #f3f4f8; color: #14142b; }
 .callback button:disabled { opacity: .5; cursor: default; }
+
+.copyAnswer,.previewTop button { display:flex; align-items:center; gap:6px; min-width:40px; min-height:40px; padding:6px; border:0; color:#526080; background:none; cursor:pointer; font-size:12px; }
+.copyAnswer:hover,.previewTop button:hover { color:#0c2461; background:#f3f4f8; border-radius:8px; }
+.assistantTurn:has(.copyAnswer) { margin-bottom:6px; }
+.preview { margin:auto; width:min(420px,calc(100vw - 28px)); max-height:calc(100dvh - 40px); overflow:auto; padding:18px 20px 20px; color:#14142b; background:white; border:0; border-radius:20px; font-size:14px; line-height:1.5; }
+.preview::backdrop { background:rgba(12,21,48,.4); }
+.previewTop { display:flex; justify-content:space-between; align-items:center; font-size:17px; }
+.previewTop button { justify-content:center; }
+.previewBody { white-space:pre-wrap; overflow-wrap:anywhere; max-height:32dvh; overflow:auto; margin:10px 0; background:#f3f4f8; border-radius:12px; padding:14px; }
+.previewBody > div + div { margin-top:12px; }
+.preview p { margin:4px 0; font-size:13px; color:#505574; }
+.preview [role=status] { display:block; margin-top:12px; color:#0c2461; }
+.preview .shareLink { margin-top:8px; }
+.publish { width:100%; min-height:46px; margin-top:16px; border:0; border-radius:12px; background:#0c2461; color:white; cursor:pointer; font:inherit; font-weight:600; }
+.publish:disabled { opacity:.65; }

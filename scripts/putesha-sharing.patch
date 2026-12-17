@@ -1,0 +1,100 @@
+--- old/web-server.mjs	2026-12-17 21:33:21
++++ new/web-server.mjs	2026-12-17 21:36:20
+@@ -44 +44 @@
+-if(!body||!['history','message','share','callback','updates'].includes(body.action)||Object.keys(body).some(k=>!(body.action==='callback'?['action','phone','consent']:['action','question','requestId']).includes(k)))return send(400,{});
++if(!body||!['history','message','share','shareSelection','callback','updates'].includes(body.action)||Object.keys(body).some(k=>!(body.action==='callback'?['action','phone','consent']:['action','question','requestId']).includes(k)))return send(400,{});
+@@ -63,0 +64,23 @@
++if (body.action === 'shareSelection') {
++  const history = await engine('/history?dialogId=' + owner.id);
++  const answers = mapConversation(history).filter(m => m.role === 'assistant');
++  const offers = answers.findLast(m => m.offers?.length)?.offers;
++  const text = answers.at(-1)?.text;
++  if (!offers && !text) return send(400, {error:'Пока нечем поделиться.'});
++  // Bind publication to the preview. Never accept arbitrary snapshot contents from a browser.
++  const preview = offers ? offers.map(o => [o.name, o.city, o.date, o.nights, o.price, o.meal, o.searchType, o.travelers?.adults, o.travelers?.kidsAges]) : text;
++  if (createHash('sha256').update(JSON.stringify(preview)).digest('hex') !== body.requestId) {
++    return send(409, {error:'Подборка изменилась. Откройте предпросмотр заново.'});
++  }
++  const message = offers
++    ? {role:'assistant', text:'Подборка отелей от Путеши', offers}
++    : {role:'assistant', text};
++  const token = randomBytes(32).toString('hex');
++  const r = await fetch('http://127.0.0.1:3217/api/publish', {
++    method:'POST', headers:{Authorization:'Bearer '+pub,'Content-Type':'application/json'},
++    body:JSON.stringify({token, snapshot:{createdAt:new Date().toISOString(), messages:[message]}}),
++    signal:AbortSignal.timeout(10000)
++  });
++  if (!r.ok) return send(503,{error:'Не удалось создать ссылку. Попробуйте ещё раз.'});
++  return send(200,{url:origin+'/putesha-share/#putesha-share='+token});
++}
+--- old/index.html	2026-12-17 21:33:21
++++ new/index.html	2026-12-17 21:33:54
+@@ -1 +1 @@
+-<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta property="og:title" content="Переписка с Путешей"><meta property="og:description" content="Подбор путешествия — сообщения и найденные варианты."><title>Переписка с Путешей — Мои путешествия</title><link rel="stylesheet" href="./share.css"><script src="./share.js" defer></script></head><body><main><header><div><strong>Путеша</strong><span>Мои путешествия</span></div><button id="copy" hidden>Скопировать текст</button></header><p class="notice">Копия переписки · только просмотр</p><p id="status" role="status">Открываю переписку…</p><section id="messages" aria-label="Переписка"></section><textarea id="fallback" aria-label="Текст для копирования" hidden readonly></textarea><footer>Цены и наличие указаны на момент подбора. Актуальные условия — на странице предложения.</footer></main></body></html>
++<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta property="og:title" content="Путеша — Мои путешествия"><meta property="og:description" content="Подбор путешествия — сообщения и найденные варианты."><title>Путеша — Мои путешествия</title><link rel="stylesheet" href="./share.css"><script src="./share.js" defer></script></head><body><main><header><div><strong>Путеша</strong><span>Мои путешествия</span></div><button id="copy" hidden>Скопировать текст</button></header><p class="notice">Сохранённая копия · только просмотр</p><p id="status" role="status">Открываю переписку…</p><section id="messages" aria-label="Переписка"></section><textarea id="fallback" aria-label="Текст для копирования" hidden readonly></textarea><footer>Цены и наличие указаны на момент подбора. Актуальные условия — на странице предложения.</footer></main></body></html>
+--- old/share.js	2026-12-17 21:33:21
++++ new/share.js	2026-12-17 21:36:20
+@@ -14 +14 @@
+- for (const fact of [`${hotel.date} · ${hotel.nights} ночей`, hotel.travelers ? `${hotel.travelers.adults} взрослых${hotel.travelers.kidsAges?.length ? ' · дети: '+hotel.travelers.kidsAges.join(', ') : ' · без детей'}` : '', meal(hotel.meal)]) if (fact) facts.append(el('span', fact));
++ for (const fact of [`${formatDate(hotel.date)} · ${hotel.nights} ночей`, hotel.travelers ? `${hotel.travelers.adults} взрослых${hotel.travelers.kidsAges?.length ? ' · дети: '+hotel.travelers.kidsAges.join(', ') : ' · без детей'}` : '', meal(hotel.meal)]) if (fact) facts.append(el('span', fact));
+@@ -29 +29 @@
+- node.append(row); textToCopy += `\n${hotel.name} — ${hotel.date}, ${hotel.nights} ночей, ${price} ${unit}; ${meal(hotel.meal)}\n${https(hotel.url) ? hotel.url : ''}\n`;
++ node.append(row); textToCopy += `\n${hotel.name} — ${formatDate(hotel.date)}, ${hotel.nights} ночей, ${price} ${unit}; ${meal(hotel.meal)}\n${https(hotel.url) ? hotel.url : ''}\n`;
+@@ -31,0 +32,43 @@
++function formatDate(value) {
++ return /^\d{4}-\d{2}-\d{2}$/.test(value || '') ? new Date(value+'T12:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'}) : value;
++}
++function continuation(data) {
++ const answers = data.messages.filter(m => m.role === 'assistant');
++ const hotels = answers.flatMap(m => m.offers || []);
++ const box = el('section',undefined,'continue');
++ box.append(el('h2','Подобрать поездку для себя'), el('p','Продолжите в своём чате с Путешей. Ваши сообщения не появятся в этой подборке.'));
++ let select;
++ if (hotels.length > 1) {
++  select = el('select');
++  select.setAttribute('aria-label','Выберите отель');
++  hotels.forEach((h,i) => select.add(new Option(h.name + ' · ' + formatDate(h.date), String(i))));
++  box.append(select);
++ }
++ const field = el('textarea');
++ field.maxLength = 450;
++ field.rows = 2;
++ field.placeholder = hotels.length ? 'Например, сколько стоит на другие даты?' : 'Что хотите уточнить?';
++ field.setAttribute('aria-label','Вопрос Путеше');
++ const button = el('button','Продолжить с Путешей','booking');
++ button.type = 'button';
++ const note = el('p');
++ note.setAttribute('role','status');
++ button.onclick = () => {
++  const h = hotels[Number(select?.value || 0)];
++  const context = h ? [h.name,h.city,formatDate(h.date),h.nights+' ночей',meal(h.meal),h.searchType==='package'?'с перелётом':'без перелёта',
++   h.travelers?.adults ? h.travelers.adults+' взр.' : '',h.travelers?.kidsAges?.length ? 'дети: '+h.travelers.kidsAges.join(', ') : ''].filter(Boolean).join(', ')
++   : answers.at(-1)?.text || '';
++  const question = field.value.trim() || (h ? 'Проверь актуальные цены и наличие для меня.' : 'Помоги подобрать поездку для меня.');
++  const draft = (context ? 'Из подборки Путеши: «'+context.slice(0,900)+'».\n' : '')+question;
++  try {
++   sessionStorage.setItem('putesha.selection', JSON.stringify({draft,expires:Date.now()+300000}));
++   location.assign('/#putesha');
++  } catch {
++   field.value=draft; field.select();
++   note.textContent='Скопируйте вопрос и откройте чат. ';
++   const link=el('a','Открыть Путешу');link.href='/#putesha';note.append(link);
++  }
++ };
++ box.append(field,button,note);
++ messages.after(box);
++}
+@@ -43,0 +87 @@
++  continuation(data);
+--- old/share.css	2026-12-17 21:33:21
++++ new/share.css	2026-12-17 21:33:54
+@@ -1,0 +2,9 @@
++
++.continue { padding: 22px clamp(16px,4vw,24px); background:#f4f6fb; }
++.continue h2 { font-size:19px; margin:0; }
++.continue p { margin:4px 0 14px; font-size:14px; color:#4d5670; }
++.continue p:empty { display:none; }
++.continue select,.continue textarea { display:block; margin:0 0 12px; width:100%; min-height:44px; padding:10px; font:inherit; font-size:16px; border:1px solid #cbd1df; border-radius:10px; color:#14142b; background:white; }
++.continue button { background:#0c2461; color:white; width:100%; font-weight:600; }
++.hotel-top > div { min-width:0; overflow-wrap:anywhere; }
++.price-row { flex-wrap:wrap; }

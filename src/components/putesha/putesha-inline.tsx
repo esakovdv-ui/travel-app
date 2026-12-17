@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { PaperPlaneTilt, ShareNetwork, X } from '@phosphor-icons/react';
+import { Copy, PaperPlaneTilt, ShareNetwork, X } from '@phosphor-icons/react';
 import styles from './putesha-inline.module.css';
 import { requestChat } from './chat-api';
 import { LEGAL_DOCS } from '@/lib/constants';
@@ -56,6 +56,106 @@ function TourCard({ offer }: { offer: Offer }) {
   </article>;
 }
 
+function answerText(message: Message) {
+  return [message.text, ...(message.offers || []).map(o => [
+    [o.name, o.city].filter(Boolean).join(', '),
+    [date(o.date), o.nights + ' ночей', meals[o.meal || ''] || o.meal,
+      o.travelers?.adults && o.travelers.adults + ' взр.',
+      o.travelers?.kidsAges?.length && 'Дети: ' + o.travelers.kidsAges.join(', '),
+      o.price.toLocaleString('ru-RU') + ' ₽ ' + (o.searchType === 'package' ? 'за тур' : 'за проживание')].filter(Boolean).join(' · '),
+    https(o.url) && o.url,
+  ].filter(Boolean).join('\n'))].join('\n\n');
+}
+
+function CopyAnswer({ message }: { message: Message }) {
+  const [status, setStatus] = useState('');
+  const manual = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (status === 'manual') {
+      manual.current?.scrollIntoView({ block: 'center' });
+      manual.current?.select();
+    }
+  }, [status]);
+  useEffect(() => {
+    if (status !== 'ok') return;
+    const timer = setTimeout(() => setStatus(''), 2500);
+    return () => clearTimeout(timer);
+  }, [status]);
+  async function copy() {
+    try { await navigator.clipboard.writeText(answerText(message)); setStatus('ok'); }
+    catch { setStatus('manual'); }
+  }
+  return <>
+    <button className={styles.copyAnswer} type="button" onClick={copy} aria-label="Скопировать ответ" title="Скопировать ответ">
+      <Copy size={17} /><span role="status">{status === 'ok' ? 'Скопировано' : ''}</span>
+    </button>
+    {status === 'manual' && <label className={styles.info}>Скопируйте выделенный текст вручную
+      <textarea className={styles.shareLink} rows={4} readOnly ref={manual} value={answerText(message)} onFocus={e => e.target.select()} />
+    </label>}
+  </>;
+}
+
+function SharePreview({ message, close }: { message: Message; close: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [url, setUrl] = useState('');
+  const [status, setStatus] = useState('');
+  const [busy, setBusy] = useState(false);
+  const offers = message.offers?.length ? message.offers : null;
+  const title = offers ? 'Подборка отелей от Путеши' : 'Ответ Путеши';
+  useEffect(() => {
+    const node = dialog.current!;
+    node.showModal();
+    return () => node.close();
+  }, []);
+  async function share() {
+    setBusy(true);
+    setStatus('');
+    try {
+      let link = url;
+      if (!link) {
+        const preview = offers ? offers.map(o => [o.name, o.city, o.date, o.nights, o.price, o.meal, o.searchType, o.travelers?.adults, o.travelers?.kidsAges]) : message.text;
+        const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(preview)));
+        const requestId = Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('');
+        const result = await api({ action: 'shareSelection', requestId });
+        if (!result.url) throw new Error('Ссылка не получена.');
+        link = result.url;
+        if (!dialog.current?.open) return;
+        setUrl(link);
+      }
+      if (navigator.share) {
+        try {
+          await navigator.share({ title, text: title, url: link });
+          return;
+        } catch (error) {
+          if (error instanceof Error && error.name === 'AbortError') return;
+        }
+      }
+      try { await navigator.clipboard.writeText(link); setStatus('Ссылка скопирована'); }
+      catch { setStatus('Скопируйте ссылку из поля ниже'); }
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'Не удалось создать ссылку.');
+    } finally { setBusy(false); }
+  }
+  return <dialog ref={dialog} className={styles.preview} aria-label={title} onCancel={close}>
+    <div className={styles.previewTop}><strong>{title}</strong>
+      <button type="button" aria-label="Закрыть предпросмотр" onClick={close}><X size={20} /></button>
+    </div>
+    <div className={styles.previewBody}>
+      {offers ? offers.map((o,i) => <div key={i}><strong>{o.name}</strong>
+        <p>{o.city} · {date(o.date)} · {o.nights} ночей · {o.price.toLocaleString('ru-RU')} ₽</p>
+        <p>{[o.searchType === 'package' ? 'С перелётом' : 'Без перелёта', meals[o.meal || ''] || o.meal,
+          o.travelers?.adults && o.travelers.adults + ' взр.', o.travelers?.kidsAges?.length && 'Дети: ' + o.travelers.kidsAges.join(', ')].filter(Boolean).join(' · ')}</p>
+      </div>) : message.text}
+    </div>
+    <p>{offers ? 'По ссылке будут видны карточки отелей с условиями поездки, без переписки.' : 'По ссылке будет виден только этот ответ.'} Открыть её сможет любой, у кого она есть.</p>
+    {status && <span role="status">{status}</span>}
+    {url && <input className={styles.shareLink} aria-label="Ссылка для отправки" readOnly value={url} onFocus={e => e.target.select()} onClick={e => e.currentTarget.select()} />}
+    <button type="button" className={styles.publish} disabled={busy} onClick={share}>
+      {busy ? 'Готовлю ссылку…' : url && !navigator.share ? 'Скопировать ссылку' : 'Поделиться'}
+    </button>
+  </dialog>;
+}
+
 export function PuteshaInline() {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState('');
@@ -80,9 +180,18 @@ export function PuteshaInline() {
   const version = useRef<string | undefined>(undefined);
   const polling = useRef(false);
   const revision = useRef(0);
-  const [sharing, setSharing] = useState(false);
-  const [shareUrl, setShareUrl] = useState('');
-  const [shareStatus, setShareStatus] = useState('');
+  const [preview, setPreview] = useState<Message | null>(null);
+  useEffect(() => {
+    if (location.hash !== '#putesha') return;
+    try {
+      const key = 'putesha.selection';
+      const stored = sessionStorage.getItem(key);
+      if (!stored) return;
+      sessionStorage.removeItem(key);
+      const { draft, expires } = JSON.parse(stored);
+      if (typeof draft === 'string' && expires > Date.now()) setDraft(draft.slice(0, 1500));
+    } catch { /* The regular chat remains available without storage. */ }
+  }, []);
   const pending = useRef<{ question: string; requestId: string } | null>(null);
   const log = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -135,7 +244,7 @@ export function PuteshaInline() {
   useEffect(() => {
     if (!open) return;
     input.current?.focus({ preventScroll: true });
-    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') { setOpen(false); entry.current?.focus({ preventScroll: true }); } };
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape' && !document.querySelector('#putesha-panel dialog[open]')) { setOpen(false); entry.current?.focus({ preventScroll: true }); } };
     window.addEventListener('keydown', escape);
     const mobile = window.matchMedia('(max-width: 600px)').matches;
     const original = document.body.style.overflow;
@@ -147,7 +256,7 @@ export function PuteshaInline() {
   const send = async () => {
     const question = draft.trim();
     if (!question || locked.current || restoring) return;
-    revision.current++; locked.current = true; setOpen(true); setError(''); setShareStatus(''); setDraft(''); setBusy(true); setMotion(human ? 'idle' : 'busy');
+    revision.current++; locked.current = true; setOpen(true); setError(''); setDraft(''); setBusy(true); setMotion(human ? 'idle' : 'busy');
     if (!pending.current || pending.current.question !== question) pending.current = { question, requestId: crypto.randomUUID() };
     setMessages(previous => [...previous, { role: 'user', text: question }]);
     try {
@@ -172,13 +281,6 @@ export function PuteshaInline() {
     } catch (e) { setError(e instanceof Error ? e.message : 'Не удалось заказать звонок.'); }
     finally { setCallbackBusy(false); }
   };
-  const share = async () => {
-    if (!window.confirm('Создать ссылку на копию переписки? Её сможет прочитать любой, у кого есть ссылка.')) return;
-    setSharing(true); setShareStatus('');
-    try { const result = await api({ action: 'share' }); if (!result.url) throw new Error('Ссылка не получена.'); setShareUrl(result.url); try { await navigator.clipboard.writeText(result.url); setShareStatus('Ссылка скопирована'); } catch { setShareStatus('Скопируйте ссылку ниже'); } }
-    catch (e) { setShareStatus(e instanceof Error ? e.message : 'Не удалось создать ссылку.'); }
-    finally { setSharing(false); }
-  };
   const questionField = (inline: boolean) => <form className={inline ? styles.entryForm : styles.composer} onSubmit={event => { event.preventDefault(); void send(); }}>
     {inline && <button className={styles.intro} type="button" onClick={() => setOpen(true)} aria-label="Открыть переписку с Путешей"><Avatar /><span><strong>Путеша</strong></span></button>}
     <label className={styles.srOnly} htmlFor={inline ? 'putesha-entry' : 'putesha-question'}>Сообщение Путеше</label>
@@ -186,17 +288,18 @@ export function PuteshaInline() {
     <button className={styles.send} type="submit" aria-label={busy ? 'Путеша готовит ответ' : 'Отправить сообщение'} title="Отправить" disabled={busy || restoring || !draft.trim()}><PaperPlaneTilt size={21} weight="fill" aria-hidden="true" /></button>
   </form>;
   const lastAssistant = messages.map(message => message.role).lastIndexOf('assistant');
+  const selection = [...messages].reverse().find(m => m.role === 'assistant' && m.offers?.length) || messages[lastAssistant];
   return <aside className={styles.widget} aria-label="Помощник Путеша">
     {!open && <div className={styles.entry}>{questionField(true)}</div>}
     <section className={styles.panel} hidden={!open} role="dialog" aria-modal="false" aria-label="Разговор с Путешей" id="putesha-panel">
-      <header className={styles.header}><div className={styles.identity}><AnimatedAvatar state={motion} active={open} onFinished={() => setMotion('idle')} /><div><strong>Путеша</strong><span role="status">{busy ? human ? 'Передаю сообщение…' : longWait ? 'Ответ задерживается…' : 'Готовлю ответ…' : human ? `В чате ${operator || 'менеджер'}` : 'Мои путешествия'}</span></div></div><div className={styles.actions}><button type="button" aria-label="Поделиться перепиской" title="Поделиться" disabled={sharing || busy || !messages.some(message => message.role === 'user')} onClick={() => void share()}><ShareNetwork size={21} /></button><button type="button" aria-label="Свернуть Путешу" onClick={close}><X size={23} /></button></div></header>
+      <header className={styles.header}><div className={styles.identity}><AnimatedAvatar state={motion} active={open} onFinished={() => setMotion('idle')} /><div><strong>Путеша</strong><span role="status">{busy ? human ? 'Передаю сообщение…' : longWait ? 'Ответ задерживается…' : 'Готовлю ответ…' : human ? `В чате ${operator || 'менеджер'}` : 'Мои путешествия'}</span></div></div><div className={styles.actions}><button type="button" aria-label="Поделиться" title="Поделиться" disabled={busy || !selection} onClick={() => setPreview(selection)}><ShareNetwork size={21} /></button><button type="button" aria-label="Свернуть Путешу" onClick={close}><X size={23} /></button></div></header>
       <div className={styles.log} ref={log} aria-label="Переписка">
         {!messages.length && !restoring && <div className={styles.welcome}><img src={`${assets}/idle.png`} alt="Путеша — ваш попутчик" /><h2>Куда отправимся?</h2><p>Расскажите, какую поездку задумали. Помогу разобраться с вариантами и найти тур или отель.</p><div className={styles.suggestions}>{['Хочу к морю', 'Помоги выбрать направление'].map(text => <button key={text} type="button" onClick={() => { setDraft(text); input.current?.focus(); }}>{text}</button>)}</div></div>}
         {restoring && <p className={styles.info} role="status">Открываю переписку…</p>}
-        {messages.map((message, index) => <div key={index} ref={index === lastAssistant ? latest : undefined} className={message.role === 'user' ? styles.userTurn : styles.assistantTurn}><p className={message.role === 'user' ? styles.userMessage : styles.assistantMessage}>{message.text}</p>{message.offers?.length ? <div className={styles.offers}><small>Цены и наличие — на момент ответа</small>{message.offers.map((offer, offerIndex) => <TourCard key={offerIndex} offer={offer} />)}</div> : null}</div>)}
+        {messages.map((message, index) => <div key={index} ref={index === lastAssistant ? latest : undefined} className={message.role === 'user' ? styles.userTurn : styles.assistantTurn}><p className={message.role === 'user' ? styles.userMessage : styles.assistantMessage}>{message.text}</p>{message.offers?.length ? <div className={styles.offers}><small>Цены и наличие — на момент ответа</small>{message.offers.map((offer, offerIndex) => <TourCard key={offerIndex} offer={offer} />)}</div> : null}{message.role === 'assistant' && <CopyAnswer message={message} />}</div>)}
         {error && <div className={styles.error} role="alert">{error}{!messages.length && <button type="button" onClick={() => void restore()}>Повторить загрузку</button>}</div>}
-        {shareStatus && <p className={styles.info} role="status">{shareStatus}</p>}{shareUrl && <input className={styles.shareLink} aria-label="Ссылка на копию переписки" readOnly value={shareUrl} onFocus={event => event.target.select()} />}
       </div>
+      {preview && <SharePreview message={preview} close={() => setPreview(null)} />}
       {callbackOpen && <form className={styles.callback} onSubmit={event => void requestCallback(event)}>
         <label htmlFor="putesha-phone">Телефон для звонка</label>
         <input id="putesha-phone" type="tel" autoComplete="tel" required maxLength={24} placeholder="+7 999 123-45-67" value={phone} onChange={event => setPhone(event.target.value)} />
