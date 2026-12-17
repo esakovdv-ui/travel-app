@@ -189,6 +189,7 @@ export function DateRangePicker({ value, onChange, onConfirm }: Props) {
                   unavailable ? styles.dayPast : '',
                   isStart ? styles.dayStart : '',
                   isEnd ? styles.dayEnd : '',
+                  (isStart || isEnd) && value.start && value.end ? styles.rangeEdge : '',
                   !isStart && !isEnd && inRange ? styles.dayInRange : '',
                   isWeekend && !unavailable && !isStart && !isEnd ? styles.dayWeekend : '',
                 ].filter(Boolean).join(' ')}
@@ -216,11 +217,11 @@ export function DateRangePicker({ value, onChange, onConfirm }: Props) {
 
       {/* Calendars */}
       <div className={styles.calendars}>
-        <button type="button" className={styles.navBtn}
+        <button type="button" className={styles.navBtn} aria-label="Предыдущий месяц"
           onClick={() => setLeftMonth(m => addMonths(m, -1))}>‹</button>
         {renderMonth(leftMonth)}
         <div className={styles.secondMonth}>{renderMonth(rightMonth)}</div>
-        <button type="button" className={styles.navBtn}
+        <button type="button" className={styles.navBtn} aria-label="Следующий месяц"
           onClick={() => setLeftMonth(m => addMonths(m, 1))}>›</button>
       </div>
 

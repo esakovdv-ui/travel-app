@@ -1,23 +1,30 @@
 .wrap {
   position: relative;
+  min-width: 0;
   width: 100%;
 }
 
 .input {
+  display: block;
   width: 100%;
   border: none;
   outline: none;
   background: transparent;
-  font-size: 16px;
+  font-size: var(--search-value-size, 16px);
   padding: 0 32px 0 0;
   box-sizing: border-box;
-  line-height: 20px;
+  line-height: var(--search-value-height, 20px);
   min-width: 0;
   color: var(--c-text);
   font-family: inherit;
 }
+.input:placeholder-shown {
+  padding-right: 0;
+  text-overflow: ellipsis;
+}
 .input::placeholder {
-  color: var(--c-text-light);
+  color: var(--c-text-muted);
+  opacity: 1;
 }
 
 .clearBtn {

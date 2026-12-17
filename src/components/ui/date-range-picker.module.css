@@ -11,7 +11,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-bottom: 20px;
+  margin-bottom: 14px;
 }
 
 .selectedChip {
@@ -61,12 +61,16 @@
 
 /* Two-month grid */
 .calendars {
+  position: relative;
   display: flex;
   align-items: flex-start;
   gap: 8px;
 }
 
 .navBtn {
+  position: absolute;
+  top: 0;
+  left: 0;
   background: none;
   border: 1px solid var(--c-border-strong);
   border-radius: 50%;
@@ -79,9 +83,10 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  align-self: center;
+  line-height: 1;
   transition: background var(--transition);
 }
+.navBtn:last-child { left: auto; right: 0; }
 .navBtn:hover { background: var(--c-blue-subtle); }
 
 .month {
@@ -94,11 +99,12 @@
 }
 
 .monthTitle {
+  line-height: 36px;
   text-align: center;
   font-weight: 600;
   font-size: 15px;
   color: var(--c-text);
-  margin-bottom: 12px;
+  margin-bottom: 6px;
 }
 
 .daysHeader {
@@ -110,7 +116,7 @@
 .dayName {
   text-align: center;
   font-size: 12px;
-  color: var(--c-text-light);
+  color: var(--c-text-muted);
   font-weight: 500;
   padding: 4px 0;
 }
@@ -118,7 +124,7 @@
 .daysGrid {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  gap: 2px;
+  row-gap: 2px;
 }
 
 .dayEmpty {
@@ -130,6 +136,7 @@
   align-items: center;
   justify-content: center;
   height: 36px;
+  padding: 0;
   border-radius: 50%;
   border: none;
   background: none;
@@ -139,7 +146,7 @@
   transition: background var(--transition), color var(--transition);
   position: relative;
 }
-.day:hover:not(:disabled) {
+.day:hover:not(:disabled, .dayStart, .dayEnd) {
   background: var(--c-blue-subtle);
 }
 
@@ -153,17 +160,41 @@
 }
 
 .dayInRange {
-  background: var(--c-red-subtle);
+  background: linear-gradient(var(--c-red-subtle), var(--c-red-subtle)) center / 100% 36px no-repeat;
   border-radius: 0;
   color: var(--c-text);
 }
 
 .dayStart,
 .dayEnd {
-  background: var(--c-red) !important;
-  color: #fff !important;
-  border-radius: 50% !important;
+  isolation: isolate;
+  color: #fff;
   font-weight: 600;
+}
+
+/* Keep the entire cell tappable while the selected date stays circular. */
+.dayStart::before,
+.dayEnd::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  width: min(100%, 36px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--c-red);
+}
+
+.daysGrid .dayStart,
+.daysGrid .dayEnd {
+  border-radius: 0;
+  background: none;
+}
+
+.daysGrid .rangeEdge {
+  background: linear-gradient(to right, transparent 50%, var(--c-red-subtle) 50%) center / 100% 36px no-repeat;
+}
+.daysGrid .dayEnd.rangeEdge {
+  background: linear-gradient(to left, transparent 50%, var(--c-red-subtle) 50%) center / 100% 36px no-repeat;
 }
 
 /* Footer */
@@ -239,6 +270,9 @@
     display: none;
   }
 
+  .flexOptions { gap: 6px; }
+  .flexBtn { flex: 1 0 auto; padding: 8px 4px; white-space: nowrap; }
+
   .navBtn {
     width: 36px;
     height: 36px;
@@ -259,6 +293,14 @@
   .confirmBtn {
     width: 100%;
     text-align: center;
-    padding: 12px 20px;
+    padding: 12px 8px;
+    white-space: normal;
   }
+}
+
+@media (max-width: 360px) {
+  .selectedRow { gap: 3px; }
+  .selectedChip, .flexBtn { font-size: 12px; }
+  .editDate { padding-inline: 5px; }
+  .confirmBtn { font-size: 13px; }
 }
