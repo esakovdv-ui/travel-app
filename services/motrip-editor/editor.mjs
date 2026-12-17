@@ -1,3 +1,4 @@
+import {collect,build,due,feeds} from './radar.mjs'
 import {plan,pulse,custom,short} from './desk.mjs'
 import {targets,eligible,record,identity} from './history.mjs'
 import {attach,deliver} from './photos.mjs'
@@ -23,13 +24,14 @@ for(const p of queue){
 }
 s.tours ??= []
 s.own ??= []
+s.radar ??= []
 const prices=dir+'prices.json'
 const history=fs.existsSync(prices)?JSON.parse(fs.readFileSync(prices)):{}
 function persistPrices(){
  fs.writeFileSync(prices+'.tmp',JSON.stringify(history),{mode:0o600})
  fs.renameSync(prices+'.tmp',prices)
 }
-const materials=()=>[...s.tours.filter(p=>Date.now()-p.created<expire),...s.own,...queue,pulse(history,Date.now(),channel)].filter(Boolean)
+const materials=()=>[...s.tours.filter(p=>Date.now()-p.created<expire),...activeNews(),...s.own,...queue,pulse(history,Date.now(),channel)].filter(Boolean)
 const send=(text,rows=[])=>api('sendMessage',{chat_id:s.owner,text,...(rows.length?{reply_markup:{inline_keyboard:rows}}:{})})
 const button=(text,callback_data)=>({text,callback_data})
 const status=id=>s.posts[id]?.status||'Черновик'
@@ -47,10 +49,68 @@ function live(){
 function momentReady(item){
  return !s.posts[item.id]||s.posts[item.id].status==='Черновик'
 }
+const activeNews=()=>s.radar.filter(p=>Date.now()<p.until)
+async function overview(automatic=false){
+ if(!automatic)reset()
+ const rows=activeNews()
+ const buttons=rows.map(p=>view(p))
+ buttons.push([button('Меню','list')])
+ const samples=automatic?rows.filter(p=>moscow(p.created).slice(0,10)===s.issueDay).map(p=>body(p).text).join('\n\n———\n\n'):''
+ const text=[s.brief||'Обзор появится после первого сбора.',s.radarOff?'Сбор приостановлен. Включить /news_on':'Обновление в 09:00 и 16:00 мск · пауза /news_off',
+ rows.length?'Откройте черновик для правки или согласования.':'Свежих черновиков пока нет.'].join('\n\n')
+ const full=text+'\n\n—— Черновики ——\n\n'+samples
+ await api('sendMessage',{chat_id:s.owner,text:samples&&full.length<=4096?full:text,link_preview_options:{is_disabled:true},reply_markup:{inline_keyboard:buttons}})
+}
+let scanning=false
+async function scan(){
+ const now=Date.now()
+ if(scanning||!due(s,now))return
+ scanning=true
+ try{
+   const data=await collect(now)
+   if(s.paused||s.radarOff)return
+   if(data.failed.length===Object.keys(feeds).length){
+     s.nextTry=Date.now()+3600000
+     s.brief='Источники не ответили. Повтор через час в часы работы редакции.'
+     save();console.error('No feeds available');return
+   }
+   const stamp=moscow(now),date=stamp.slice(0,10)
+   s.newsSlot=date+(Number(stamp.slice(11,13))<16?'am':'pm')
+   delete s.nextTry
+   for(const old of s.radar.filter(p=>now-p.created>=expire*8))delete s.posts[old.id]
+   s.radar=s.radar.filter(p=>now-p.created<expire*8)
+   const {brief,drafts}=build(data,s.radar,now,channel)
+   s.brief=brief
+   if(s.issueDay!==date&&drafts.length){
+     s.radar.unshift(...drafts)
+     s.issueDay=date
+     s.issuePending=date
+   }
+   save()
+   console.log('Feeds checked',Object.keys(feeds).length-data.failed.length,'posts',data.rows.length,'active drafts',activeNews().length)
+ }finally{scanning=false}
+}
+let notifying=false
+async function checkNews(){
+ if(notifying)return
+ notifying=true
+ try{
+   await scan()
+   const stamp=moscow()
+   if(!s.issuePending||s.issuePending!==stamp.slice(0,10)||stamp.slice(11,16)<'09:00'||stamp.slice(11,16)>='22:00'||
+     s.paused||s.radarOff||!activeNews().length)return
+   // Persist before delivery so a timeout or restart cannot cause repeated alerts.
+   delete s.issuePending;save()
+   await overview(true)
+   console.log('Private editorial issue delivered',s.issueDay)
+ }catch{console.error('News check or review notification failed')}
+ finally{notifying=false}
+}
 async function menu(){
  reset()
- const current=materials().filter(p=>!p.kind&&!p.snapshot)
- return send('Мои путешествия · редакция\n\n/week — план на семь дней\n/stock — все тексты и опросы\n/pulse — сводка цен за сегодня\n/draft — добавить свой текст\n\nПубликация только после двух нажатий.',[
+ const current=materials().filter(p=>!p.radar&&!p.kind&&!p.snapshot)
+ return send('Мои путешествия · редакция\n\n/news — новости и конкуренты\n/week — план на семь дней\n/stock — все тексты и опросы\n/pulse — сводка цен за сегодня\n/draft — добавить свой текст\n\nПубликация только после двух нажатий.',[
+ [button('🗞 Новости и конкуренты','news')],
  [button('📅 План недели','week'),button('📚 Запас','stock:0')],
  [button('📊 Сводка цен','pulse'),button('✍️ Свой текст','compose')],
  ...current.map(p=>view(p))])
@@ -61,6 +121,7 @@ async function week(){
  const slots=plan(items,s,Date.now())
  s.plan=Object.fromEntries(slots);save()
  const rows=slots.map(([date,id])=>view(items.find(p=>p.id===id),short(date)+' · '))
+ if(activeNews().length)rows.push([button('🗞 Новости и конкуренты','news')])
  const fresh=live()
  if(fresh)rows.push([button('📊 Срез цен за сегодня','pulse')])
  for(const p of items.filter(p=>p.deal&&momentReady(p)))rows.push(view(p))
@@ -104,7 +165,11 @@ async function preview(p,confirm=false){
  const caption=(p.note||'')+(confirm?'Подтвердите публикацию в @moitravels\n\n':'')+content
  if(p.deal&&caption.length>1024)throw Error('Caption too long')
  let msg
- if(p.layout==='gallery-v1'){
+ if(p.radar){
+   const text=(confirm?'Подтвердите публикацию в @moitravels\n\n':'')+content
+   if(!confirm)rows.push([button('К обзору','news')])
+   msg=await api('sendMessage',{chat_id:s.owner,text:!confirm&&caption.length<=4096?caption:text,link_preview_options:{is_disabled:true},reply_markup:{inline_keyboard:rows}})
+ }else if(p.layout==='gallery-v1'){
    if(!confirm){
      await deliver(p,s.owner)
      save()
@@ -122,9 +187,14 @@ async function handle(u){
  if(!c){
  if(m.text==='/pause'||m.text==='/resume'){
    s.paused=m.text==='/pause';save()
-   return send(s.paused?'Поиск приостановлен. Включить /resume':'Поиск включён. Проверка ежедневно в 10:00 мск.')
+   return send(s.paused?'Поиск туров и сбор новостей приостановлены. Включить /resume':'Поиск туров включён. Новости — /news')
  }
  if(m.text==='/start'||m.text==='/menu')return menu()
+ if(m.text==='/news')return overview()
+ if(m.text==='/news_off'||m.text==='/news_on'){
+   s.radarOff=m.text==='/news_off';save()
+   return send(s.radarOff?'Новости и мониторинг приостановлены. Включить /news_on':'Сбор включён. Обзор /news')
+ }
  if(m.text==='/week')return week()
  if(m.text==='/stock')return stock()
  if(m.text==='/pulse')return showPulse()
@@ -135,7 +205,7 @@ async function handle(u){
    if(!item)return send('Нужен текст от 1 до 3900 знаков. Отмена /menu')
    s.own.unshift(item);reset();return preview(item)
  }
- const p=[...queue,...s.own].find(p=>p.id===s.edit)
+ const p=[...queue,...s.own,...activeNews()].find(p=>p.id===s.edit)
  if(p&&m.text&&m.text.length<=3900&&!m.text.startsWith('/')){
  s.posts[p.id]={text:m.text,status:'Изменено'};delete s.edit;delete s.pending;delete s.confirm;save();return preview(p)
  }
@@ -143,6 +213,7 @@ async function handle(u){
  }
  await api('answerCallbackQuery',{callback_query_id:c.id}).catch(()=>{})
  const [act,id,digest]=(c.data||'').split(':')
+ if(act==='news')return overview()
  if(act==='week')return week()
  if(act==='stock')return stock(Number(id)||0)
  if(act==='compose')return compose()
@@ -150,11 +221,12 @@ async function handle(u){
  const p=materials().find(p=>p.id===id)
  const confirmed=s.confirm===m.message_id&&s.pending===id+':'+digest
  delete s.pending;delete s.confirm;delete s.edit;save()
+ if(!p&&id?.startsWith('rad'))return send('Срок черновика истёк. Свежие темы /news')
  if(!p&&id?.startsWith('pulse'))return send('Сводка устарела. Новый срез /pulse')
  if(!p&&id?.startsWith('tour'))return send('Предложение устарело. Актуальные материалы в /menu')
  if(!p)return menu()
  if(act==='view'||digest!==hash(p)||['Отправлено','Сверить канал','Устарело'].includes(status(id)))return preview(p)
- if(act==='hold'){s.posts[id]={...s.posts[id],status:status(id)==='Отложено'?'Черновик':'Отложено'};return p.kind||p.snapshot?stock():menu()}
+ if(act==='hold'){s.posts[id]={...s.posts[id],status:status(id)==='Отложено'?'Черновик':'Отложено'};return p.radar?overview():p.kind||p.snapshot?stock():menu()}
  if(act==='edit'&&p.body.text&&!p.deal&&!p.snapshot){s.edit=id;save();return send('Отправьте новый текст одним сообщением до 3900 знаков. Отмена /menu')}
  if(act==='check')return preview(p,true)
  if(act!=='send'||!confirmed||Date.now()/1000-m.date>300)return preview(p)
@@ -169,6 +241,7 @@ async function handle(u){
  }
  const rights=await api('getChatMember',{chat_id:channelId,user_id:me.id}).catch(()=>null)
  if(!rights?.can_post_messages)return send('Не удалось подтвердить право публикации в @moitravels. Ничего не отправлено. /menu')
+ if(p.radar&&Date.now()>=p.until)return send('Срок черновика истёк. /news')
  if(p.snapshot){
    const fresh=pulse(history,Date.now(),channel)
    if(!fresh||fresh.id!==id||hash(fresh)!==digest)return send('Сводка обновилась. Проверьте /pulse заново.')
@@ -260,6 +333,8 @@ async function tick(){
 }
 const runSearch=()=>tick().catch(()=>console.error('Search or private delivery failed'))
 setInterval(runSearch,60000)
+setInterval(checkNews,60000)
+checkNews()
 runSearch()
 let pollOK=false
 while(true){
