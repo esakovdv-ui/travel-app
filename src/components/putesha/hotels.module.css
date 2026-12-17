@@ -1,0 +1,256 @@
+.results {
+  margin-top: 12px;
+  min-width: 0;
+}
+.results button {
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+.results button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.tools,
+.sheet header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.tools button,
+.sheet header button,
+.empty button {
+  min-height: 40px;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: #ffffff10;
+  border: 1px solid #ffffff24;
+  border-radius: 22px;
+  font-size: 14px;
+  font-weight: 550;
+}
+button.go {
+  background: #fff;
+  color: #1b2029;
+}
+.note {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+  margin: 10px 0;
+}
+.arrow {
+  grid-column: 2;
+  grid-row: 1;
+  pointer-events: none;
+  color: var(--muted);
+  font-size: 19px;
+  padding-right: 6px;
+}
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  min-width: 0;
+}
+.row[data-selected='true'] {
+  background: #ffffff09;
+}
+button.item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  text-align: left;
+  padding-block: 10px;
+}
+.photo {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: clamp(64px, 19vw, 90px);
+  height: 76px;
+  border-radius: 13px;
+  background: #ffffff15;
+  overflow: hidden;
+  font-size: 21px;
+}
+.photo img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  inset: 0;
+}
+.info {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+.info strong,
+.info small {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: 2;
+  font-size: 15px;
+  line-height: 1.25;
+}
+.info small {
+  font-size: 12px;
+  color: var(--muted);
+  -webkit-line-clamp: 1;
+}
+.info em {
+  color: #b4edcf;
+  font-weight: 700;
+  font-style: normal;
+  margin-right: 3px;
+}
+.info b {
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+.tick,
+.tick span {
+  display: grid;
+  place-items: center;
+}
+.tick {
+  width: 44px;
+  height: 56px;
+}
+.tick span {
+  border: 1.5px solid #ffffff78;
+  border-radius: 50%;
+  width: 23px;
+  height: 23px;
+}
+.tick[aria-pressed='true'] span {
+  color: #151c27;
+  background: white;
+}
+.details {
+  grid-column: 1/-1;
+  margin-bottom: 12px;
+}
+.bottom button,
+.sheet .tools button {
+  padding: 0 10px;
+}
+.bottom {
+  position: sticky;
+  top: 0;
+  background: #202632f7;
+  padding: 6px;
+  border-radius: 26px;
+  z-index: 1;
+}
+.dialog {
+  margin: auto;
+  padding: 0;
+  width: min(100vw, 620px);
+  max-width: 100vw;
+  height: min(100dvh, 820px);
+  max-height: 100dvh;
+  border: none;
+  border-radius: 24px;
+  color: var(--ink);
+  background: #1c212b;
+  overflow: hidden;
+}
+.dialog::backdrop {
+  background: #07091099;
+  backdrop-filter: blur(8px);
+}
+.sheet {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+}
+.sheet header,
+.sheet .tools {
+  padding: 10px 16px;
+}
+.sheet header button {
+  padding: 0;
+  width: 40px;
+}
+.sheet p,
+.empty {
+  margin: auto;
+  padding: 16px;
+}
+.map {
+  flex: 1;
+  min-height: 90px;
+  isolation: isolate;
+}
+.pin {
+  font:
+    650 14px/36px -apple-system,
+    sans-serif;
+  box-shadow: 0 2px 9px #0004;
+  background: white;
+  color: #1c2026;
+  text-align: center;
+  border-radius: 22px;
+  white-space: nowrap;
+}
+.active {
+  background: #161b24;
+  color: white;
+}
+.rail {
+  display: flex;
+  overflow: auto;
+  position: relative;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  max-height: 55%;
+  overscroll-behavior: contain;
+}
+.rail > div {
+  flex: 0 0 94%;
+  scroll-snap-align: start;
+  min-width: 0;
+  padding-left: 14px;
+}
+.rail > div:last-child {
+  flex-basis: 100%;
+}
+.rail .row {
+  border: 0;
+}
+.rail .details {
+  padding-right: 12px;
+}
+@media (max-width: 600px) {
+  .dialog {
+    border-radius: 0;
+    height: 100dvh;
+  }
+}
+@media (max-width: 360px) {
+  .tools button {
+    padding: 0 9px;
+    font-size: 13px;
+  }
+  .tick {
+    width: 36px;
+  }
+  button.item {
+    gap: 8px;
+  }
+}

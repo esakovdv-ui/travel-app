@@ -2,13 +2,15 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowUp, CaretDown, CaretUp, Copy, Headset, ShareNetwork, X } from '@phosphor-icons/react';
+import { userText } from './comparison';
+import { HotelResults } from './hotel-results';
 import { TurnProgress } from './turn-progress';
 import styles from './putesha-inline.module.css';
 import { requestChat } from './chat-api';
 import { LEGAL_DOCS } from '@/lib/constants';
 
 type Leg = { direct?: boolean; flightNo?: string; airline?: { name?: string }; origin?: { code?: string }; destination?: { code?: string }; departure?: string; arrival?: string };
-type Offer = { name: string; city?: string; image?: string; stars?: number; rating?: number; date?: string; nights?: number; meal?: string; price: number; searchType?: string; url?: string; travelers?: { adults: number; kidsAges?: number[] }; flightProof?: { outbound: Leg; inbound: Leg; verifiedAt: string } };
+export type Offer = { id?: string; lat?: number; long?: number; name: string; city?: string; image?: string; stars?: number; rating?: number; date?: string; nights?: number; meal?: string; price: number; searchType?: string; url?: string; travelers?: { adults: number; kidsAges?: number[] }; flightProof?: { outbound: Leg; inbound: Leg; verifiedAt: string } };
 type Message = { role: 'user' | 'assistant'; text: string; offers?: Offer[] };
 type Reply = { human?: boolean; operator?: string; version?: string; callbackSent?: boolean; paused?: boolean; status?: string; messages?: Message[]; answer?: string; offers?: Offer[]; searched?: boolean; url?: string; error?: string };
 type Motion = 'idle' | 'done';
@@ -17,6 +19,17 @@ const meals: Record<string, string> = { RO: 'Без питания', BB: 'Зав
 const date = (value?: string) => value ? new Date(`${value.slice(0, 10)}T12:00:00`).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
 const https = (value?: string) => { try { return new URL(value || '').protocol === 'https:'; } catch { return false; } };
 const api = (body: object): Promise<Reply> => requestChat(body);
+
+function AssistantText({ text, compact }: { text:string; compact:boolean }) {
+  const [full,setFull]=useState(false);
+  const long=compact && (text.length>115 || text.split('\n').length>3);
+  return <>
+    <p className={styles.assistantMessage} style={long && !full ? {display:'-webkit-box', WebkitLineClamp:2, WebkitBoxOrient:'vertical', overflow:'hidden'} : undefined}>
+      {text.split(/(\*\*[^*]+\*\*)/g).map((part,i)=>i%2?<strong key={i}>{part.slice(2,-2)}</strong>:part)}
+    </p>
+    {long && <button className={styles.copyAnswer} aria-expanded={full} onClick={()=>setFull(!full)}>{full?'Свернуть':'Читать полностью'}</button>}
+  </>;
+}
 
 function Avatar() { return <span className={styles.avatar}><img src={`${assets}/idle.png`} alt="" /></span>; }
 function AnimatedAvatar({ state, active, onFinished }: { state: Motion; active: boolean; onFinished: () => void }) {
@@ -324,8 +337,8 @@ export function PuteshaInline() {
     else if (busy || !latest.current) list.scrollTop = list.scrollHeight;
     else list.scrollTop += latest.current.getBoundingClientRect().top - list.getBoundingClientRect().top - 16;
   }, [open, messages, busy]);
-  const send = async () => {
-    const question = draft.trim();
+  const send = async (text = draft) => {
+    const question = text.trim();
     if (!question || locked.current || restoring) return;
     revision.current++; locked.current = true; setOpen(true); setError(''); setDraft(''); setBusy(true); setMotion('idle');
     if (!pending.current || pending.current.question !== question) pending.current = { question, requestId: crypto.randomUUID() };
@@ -374,7 +387,7 @@ export function PuteshaInline() {
         {restoring && <p className={styles.info} role="status">Открываю переписку…</p>}
         {messages.map((message, index) => {
           if (message.role === 'user') return <div key={index} className={styles.userTurn}>
-            <p className={styles.userMessage}>{message.text}</p>
+            <p className={styles.userMessage}>{userText(message.text)}</p>
           </div>;
           const author = replyAuthor(message.text, operator);
           const manager = author && author !== 'Путеша';
@@ -383,11 +396,10 @@ export function PuteshaInline() {
               {manager ? <Headset size={20} aria-hidden="true" /> : <Avatar />}
               {manager && author !== 'Менеджер' ? 'Менеджер · ' + author : author}
             </div>}
-            <p className={styles.assistantMessage}>{manager ? message.text.slice(author.length + 2) : message.text}</p>
-            {message.offers?.length ? <div className={styles.offers}>
-              <small>Цены и наличие — на момент ответа</small>
-              {message.offers.map((offer, offerIndex) => <TourCard key={offerIndex} offer={offer} />)}
-            </div> : null}
+            <AssistantText compact={!!message.offers?.length} text={manager ? message.text.slice(author.length + 2) : message.text} />
+            {message.offers?.length ? <HotelResults offers={message.offers} key={JSON.stringify(message.offers.map(o => [o.name,o.price,o.date]))}
+              detail={offer => <TourCard offer={offer} />} disabled={busy || restoring || human || !!draft.trim()}
+              compare={message === selection && !human ? question => void send(question) : undefined} /> : null}
             <CopyAnswer message={message} />
           </div>;
         })}
