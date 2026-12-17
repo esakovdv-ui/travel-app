@@ -95,13 +95,24 @@ function CopyAnswer({ message }: { message: Message }) {
   </>;
 }
 
-function SharePreview({ message, close }: { message: Message; close: () => void }) {
+function isTouchScreen() {
+  return window.matchMedia('(pointer: coarse)').matches;
+}
+
+// The gateway stores operator replies with the same role as bot messages.
+function replyAuthor(text: string, operator?: string) {
+  if (text === 'Менеджер завершил разговор. Снова отвечает Путеша.') return null;
+  const name = text.split(': ', 1)[0];
+  return text.startsWith(name + ': ') && ['Ольга', 'Артур', 'Менеджер', operator].includes(name) ? name : 'Путеша';
+}
+
+function SharePreview({ message, operator, close }: { message: Message; operator?: string; close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [url, setUrl] = useState('');
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
   const offers = message.offers?.length ? message.offers : null;
-  const title = offers ? 'Подборка отелей от Путеши' : 'Ответ Путеши';
+  const title = offers ? 'Подборка отелей от Путеши' : replyAuthor(message.text, operator) === 'Путеша' ? 'Ответ Путеши' : 'Сообщение из чата';
   useEffect(() => {
     const node = dialog.current!;
     node.showModal();
@@ -151,6 +162,7 @@ function SharePreview({ message, close }: { message: Message; close: () => void 
     {status && <span role="status">{status}</span>}
     {url && <input className={styles.shareLink} aria-label="Ссылка для отправки" readOnly value={url} onFocus={e => e.target.select()} onClick={e => e.currentTarget.select()} />}
     <button type="button" className={styles.publish} disabled={busy} onClick={share}>
+      <ShareNetwork size={19} aria-hidden="true" />
       {busy ? 'Готовлю ссылку…' : url && !navigator.share ? 'Скопировать ссылку' : 'Поделиться'}
     </button>
   </dialog>;
@@ -205,12 +217,15 @@ export function PuteshaInline() {
     const resize = () => {
       const element = input.current;
       if (!element || !open) return;
+      const list = log.current;
+      const atEnd = list && list.scrollHeight - list.clientHeight - list.scrollTop < 4;
       element.style.height = 'auto';
       const style = window.getComputedStyle(element);
       const maximum = parseFloat(style.maxHeight) || 148;
       const minimum = parseFloat(style.minHeight) || 44;
       element.style.height = `${Math.min(maximum, Math.max(minimum, element.scrollHeight))}px`;
       element.style.overflowY = element.scrollHeight > maximum ? 'auto' : 'hidden';
+      if (atEnd) list.scrollTop = list.scrollHeight;
     };
     resize();
     window.addEventListener('resize', resize);
@@ -248,9 +263,32 @@ export function PuteshaInline() {
     setOpen(false);
   };
   useLayoutEffect(() => {
-    if (open) input.current?.focus({ preventScroll: true });
-    else if (returnFocus.current) entry.current?.focus({ preventScroll: true });
+    if (open) {
+      const target = isTouchScreen() ? panel : input;
+      target.current?.focus({ preventScroll: true });
+    } else if (returnFocus.current) entry.current?.focus({ preventScroll: true });
     returnFocus.current = false;
+  }, [open]);
+  useLayoutEffect(() => {
+    const viewport = window.visualViewport;
+    const surface = panel.current;
+    if (!open || !viewport || !surface) return;
+    // Mobile keyboards shrink the visual viewport without resizing the layout viewport.
+    const sync = () => {
+      if (viewport.scale !== 1) return;
+      const list = log.current;
+      const atEnd = list && list.scrollHeight - list.clientHeight - list.scrollTop < 4;
+      surface.style.setProperty('--visible-height', viewport.height + 'px');
+      surface.style.setProperty('--visible-top', viewport.offsetTop + 'px');
+      if (atEnd) list.scrollTop = list.scrollHeight;
+    };
+    sync();
+    viewport.addEventListener('resize', sync);
+    viewport.addEventListener('scroll', sync);
+    return () => {
+      viewport.removeEventListener('resize', sync);
+      viewport.removeEventListener('scroll', sync);
+    };
   }, [open]);
   useEffect(() => {
     if (!open) return;
@@ -265,7 +303,7 @@ export function PuteshaInline() {
     };
     document.addEventListener('click', outside, true);
     window.addEventListener('keydown', escape);
-    const mobile = window.matchMedia('(max-width: 600px)').matches;
+    const mobile = isTouchScreen() || window.matchMedia('(max-width: 600px)').matches;
     const original = document.body.style.overflow;
     if (mobile) document.body.style.overflow = 'hidden';
     return () => {
@@ -279,7 +317,7 @@ export function PuteshaInline() {
     if (!open || !list || lastRead.current === messages) return;
     lastRead.current = messages;
     if (busy || !latest.current) list.scrollTop = list.scrollHeight;
-    else latest.current.scrollIntoView({ block: 'start', behavior: 'instant' });
+    else list.scrollTop += latest.current.getBoundingClientRect().top - list.getBoundingClientRect().top - 16;
   }, [open, messages, busy]);
   const send = async () => {
     const question = draft.trim();
@@ -296,7 +334,11 @@ export function PuteshaInline() {
     } catch (e) {
       setMessages(previous => previous.slice(0, -1)); setDraft(question); setMotion('error');
       setError(e instanceof Error ? e.message : 'Не получилось получить ответ.');
-    } finally { locked.current = false; setBusy(false); input.current?.focus({ preventScroll: true }); }
+    } finally {
+      locked.current = false;
+      setBusy(false);
+      if (!isTouchScreen() && !panel.current?.inert) input.current?.focus({ preventScroll: true });
+    }
   };
   const requestCallback = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -320,15 +362,33 @@ export function PuteshaInline() {
       <span className={styles.prompt}>{draft.trim() ? 'Продолжить сообщение…' : 'Куда хотите поехать?'}</span>
       <span className={styles.expand}><CaretUp size={18} weight="bold" aria-hidden="true" /></span>
     </button>
-    <section ref={panel} className={styles.panel} data-open={open} inert={!open} role="dialog" aria-modal="false" aria-label="Разговор с Путешей" id="putesha-panel">
+    <section ref={panel} tabIndex={-1} className={styles.panel} data-open={open} inert={!open} role="dialog" aria-modal="false" aria-label="Разговор с Путешей" id="putesha-panel">
       <header className={styles.header}><div className={styles.identity}><AnimatedAvatar state={motion} active={open} onFinished={() => setMotion('idle')} /><div><strong>Путеша</strong><span role="status">{busy ? human ? 'Передаю сообщение…' : longWait ? 'Ответ задерживается…' : 'Готовлю ответ…' : human ? `В чате ${operator || 'менеджер'}` : 'Мои путешествия'}</span></div></div><div className={styles.actions}><button type="button" aria-label="Поделиться" title="Поделиться" disabled={busy || !selection} onClick={() => setPreview(selection)}><ShareNetwork size={21} /></button><button type="button" aria-label="Свернуть Путешу" onClick={close}><CaretDown size={20} aria-hidden="true" /></button></div></header>
       <div className={styles.log} ref={log} aria-label="Переписка">
         {!messages.length && !restoring && <div className={styles.welcome}><h2>Куда отправимся?</h2><p>Расскажите, какую поездку задумали. Помогу разобраться с вариантами и найти тур или отель.</p><div className={styles.suggestions}>{['Хочу к морю', 'Помоги выбрать направление'].map(text => <button key={text} type="button" onClick={() => { setDraft(text); input.current?.focus(); }}>{text}</button>)}</div></div>}
         {restoring && <p className={styles.info} role="status">Открываю переписку…</p>}
-        {messages.map((message, index) => <div key={index} ref={index === lastAssistant ? latest : undefined} className={message.role === 'user' ? styles.userTurn : styles.assistantTurn}><p className={message.role === 'user' ? styles.userMessage : styles.assistantMessage}>{message.text}</p>{message.offers?.length ? <div className={styles.offers}><small>Цены и наличие — на момент ответа</small>{message.offers.map((offer, offerIndex) => <TourCard key={offerIndex} offer={offer} />)}</div> : null}{message.role === 'assistant' && <CopyAnswer message={message} />}</div>)}
+        {messages.map((message, index) => {
+          if (message.role === 'user') return <div key={index} className={styles.userTurn}>
+            <p className={styles.userMessage}>{message.text}</p>
+          </div>;
+          const author = replyAuthor(message.text, operator);
+          const manager = author && author !== 'Путеша';
+          return <div key={index} ref={index === lastAssistant ? latest : undefined} className={styles.assistantTurn}>
+            {author && <div className={styles.author}>
+              {manager ? <Headset size={20} aria-hidden="true" /> : <Avatar />}
+              {manager && author !== 'Менеджер' ? 'Менеджер · ' + author : author}
+            </div>}
+            <p className={styles.assistantMessage}>{manager ? message.text.slice(author.length + 2) : message.text}</p>
+            {message.offers?.length ? <div className={styles.offers}>
+              <small>Цены и наличие — на момент ответа</small>
+              {message.offers.map((offer, offerIndex) => <TourCard key={offerIndex} offer={offer} />)}
+            </div> : null}
+            <CopyAnswer message={message} />
+          </div>;
+        })}
         {error && <div className={styles.error} role="alert">{error}{!messages.length && <button type="button" onClick={() => void restore()}>Повторить загрузку</button>}</div>}
       </div>
-      {preview && <SharePreview message={preview} close={() => setPreview(null)} />}
+      {preview && <SharePreview operator={operator} message={preview} close={() => setPreview(null)} />}
       {callbackOpen && <form className={styles.callback} onSubmit={event => void requestCallback(event)}>
         <label htmlFor="putesha-phone">Телефон для звонка</label>
         <input id="putesha-phone" type="tel" autoComplete="tel" required maxLength={24} placeholder="+7 999 123-45-67" value={phone} onChange={event => setPhone(event.target.value)} />
@@ -338,7 +398,7 @@ export function PuteshaInline() {
       <div className={styles.service}>{callbackSent ? <span role="status">Заявка на звонок передана менеджеру</span> : <button type="button" onClick={() => setCallbackOpen(value => !value)}><Headset size={16} aria-hidden="true" />{human ? 'Заказать звонок' : 'Связаться с менеджером'}</button>}</div>
       <form className={styles.composer} onSubmit={event => { event.preventDefault(); void send(); }}>
         <label className={styles.srOnly} htmlFor="putesha-question">Сообщение Путеше</label>
-        <textarea id="putesha-question" ref={input} rows={1} value={draft} maxLength={1500} placeholder={human ? `Сообщение ${operator || 'менеджеру'}…` : messages.length ? 'Уточнить пожелания…' : 'Куда хотите поехать?'} onChange={event => setDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send(); } }} />
+        <textarea id="putesha-question" ref={input} rows={1} value={draft} maxLength={1500} placeholder={human ? `Сообщение ${operator || 'менеджеру'}…` : messages.length ? 'Уточнить пожелания…' : 'Куда хотите поехать?'} onChange={event => setDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !isTouchScreen() && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send(); } }} />
         <button className={styles.send} type="submit" aria-label={busy ? 'Путеша готовит ответ' : 'Отправить сообщение'} title="Отправить" disabled={busy || restoring || !draft.trim()}><ArrowUp size={20} weight="bold" aria-hidden="true" /></button>
       </form>
     </section>
