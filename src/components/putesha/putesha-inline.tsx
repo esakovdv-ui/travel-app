@@ -31,7 +31,8 @@ function AnimatedAvatar({ state, active, onFinished }: { state: Motion; active: 
   }, []);
   useEffect(() => {
     const element = video.current;
-    if (!element || !active || reduced || state === 'error' || state === 'idle') { element?.pause(); return; }
+    if (!element || !active || reduced) { element?.pause(); return; }
+    if (state === 'error' || state === 'idle') { element.pause(); element.currentTime = 0; return; }
     element.currentTime = state === 'done' ? 4.9 : 0;
     void element.play().catch(() => {});
   }, [state, reduced, active]);
@@ -40,9 +41,9 @@ function AnimatedAvatar({ state, active, onFinished }: { state: Motion; active: 
     document.addEventListener('visibilitychange', stop);
     return () => document.removeEventListener('visibilitychange', stop);
   }, [state, reduced, active]);
-  if (state === 'idle' || state === 'error' || reduced) return <Avatar />;
   return <span className={styles.animatedAvatar}>
-    <video ref={video} muted playsInline preload="auto" poster={`${assets}/idle.png`} aria-label={state === 'done' ? 'Путеша показывает класс' : 'Путеша работает за ноутбуком'} onEnded={() => { if (state === 'done') onFinished(); }} onTimeUpdate={() => { const element = video.current; if (element && state === 'busy' && element.currentTime >= 4.7) element.currentTime = 1.65; }}><source src={`${assets}/search.mp4`} type="video/mp4" /></video>
+    {reduced ? <img src={`${assets}/idle.png`} alt="" /> : <video ref={video} muted playsInline preload="auto" poster={`${assets}/idle.png`} aria-label={state === 'done' ? 'Путеша показывает класс' : state === 'busy' ? 'Путеша ищет за ноутбуком' : 'Путеша'} onEnded={() => { if (state === 'done') onFinished(); }} onTimeUpdate={() => { const element = video.current; if (element && state === 'busy' && element.currentTime >= 4.7) element.currentTime = 1.65; }}><source src={`${assets}/search.mp4`} type="video/mp4" /></video>}
+    <span className={styles.laptop} data-visible={state === 'busy'} aria-hidden="true"><svg viewBox="0 0 36 24" fill="none"><rect x="6" y="2" width="24" height="16" rx="2" fill="#0c2461" stroke="#faf7f1" strokeWidth="1.5" /><path d="M2 19h32l-3 4H5z" fill="#0c2461" stroke="#faf7f1" strokeWidth="1" /><circle cx="18" cy="10" r="2" fill="#f4a102" /></svg></span>
   </span>;
 }
 function TourCard({ offer }: { offer: Offer }) {
