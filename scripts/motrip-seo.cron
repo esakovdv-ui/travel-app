@@ -1,0 +1,2 @@
+# Server in UTC. Retry failed deliveries only. A successful send creates a daily receipt.
+0,15,30,45 7-10 * * 1 root /usr/bin/python3 -I /opt/motrip-seo/report.py weekly >> /var/lib/motrip-seo/report.log 2>&1

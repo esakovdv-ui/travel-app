@@ -1,0 +1,96 @@
+#seo .seoTop{display:grid}
+#seo .seoDetail{display:grid;grid-template-columns:1.75fr 1fr;gap:18px}
+#seo section,#seo .seoList{background:white;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+#seo section{padding:25px}
+#seo a{color:var(--brand);text-underline-offset:3px}
+.seoHead{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin:26px 0 12px;scroll-margin-top:12px}
+.seoHead button[aria-pressed=true]{color:var(--brand);background:#e7e4ff;font-weight:600}
+#seo details{margin:0;padding:0;border:0}
+#seo summary{cursor:pointer;list-style:none;padding:0;color:inherit;font-weight:400}
+#seo summary::-webkit-details-marker{display:none}
+#seo .seoRow{display:grid;grid-template-columns:1fr 13% 13% 19% 14px;align-items:center;gap:10px;padding:14px 22px;border-top:1px solid var(--line)}
+#seo .seoRow small{display:block;overflow-wrap:anywhere}
+#seo summary.seoRow:after{content:'';width:7px;height:7px;border:solid var(--muted);border-width:0 1.6px 1.6px 0;transform:rotate(45deg)}
+#seo details[open]>summary.seoRow:after{transform:rotate(225deg)}
+#seo .seoLabels,#seo summary.seoRow:hover,#seo .seoDetail{background:#fafbff}
+#seo .seoLabels{font-size:13px;color:var(--muted);border:none}
+#seo .pass{color:#08775e}#seo .attention{color:#965300}#seo .bad{color:#b32238}
+#seo .seoDetail{padding:20px;line-height:1.65;overflow-wrap:anywhere}
+#seo .seoDetail h3{color:#263798;margin:5px 0;font-size:18px}
+#seo .seoDetail summary{color:var(--brand);text-decoration:underline}
+#seo footer{display:block}
+@media(max-width:1150px){#shell nav{overflow:auto;min-width:0}}
+@media(max-width:820px){#seo .seoDetail{grid-template-columns:1fr;gap:12px}#seo section{padding:17px}.seoHead button{padding:10px 7px;font-size:13px}#seo .seoLabels{display:none}#seo summary.seoRow{grid-template-columns:1fr 1fr auto 12px;font-size:13px;padding:14px;gap:7px}#seo .seoRow span:first-child{grid-column:1/-1;font-size:14px}#seo .heading{gap:9px}#shell nav{flex-wrap:wrap;justify-content:start;gap:2px;height:auto}#shell nav button{min-height:34px;font-size:12px;padding:6px}#shell{height:auto;flex-wrap:wrap;padding-block:9px}#shell nav button svg{display:none}}
+@media(max-width:600px){
+body.combined #shell nav:has(button:nth-child(6)){display:grid;grid-template-columns:repeat(3,1fr);width:100%;gap:2px}
+body.combined #shell nav button{justify-content:center}
+#seo .heading{display:block;margin:15px 0}
+#seo .heading .line{justify-content:space-between;margin:4px 0 0}
+#seo .heading h1{margin:0}
+#seo .heading .primary{padding:7px 10px}
+#seo summary.seoRow{grid-template-columns:auto auto auto 10px;text-align:left}
+}
+#dlg table.seoCompare{display:table;width:100%;font-size:13px}
+#dlg table.seoCompare thead{display:table-header-group}
+#dlg table.seoCompare tbody{display:table-row-group}
+#dlg table.seoCompare tr{display:table-row}
+#dlg table.seoCompare tr>*{display:table-cell;padding:10px 3px;text-align:right;border-bottom:1px solid var(--line);font-size:13px}
+#dlg table.seoCompare tr>*:first-child{text-align:left}
+#dlg table.seoCompare tr>*:before{display:none}
+.seoMenu{display:flex;flex-wrap:wrap;gap:6px;border-bottom:1px solid var(--line);margin:18px 0;scroll-margin-top:12px}
+.seoMenu button{border-radius:0;padding:13px 15px;border-bottom:3px solid transparent}
+.seoMenu button[aria-pressed=true]{border-color:var(--brand);color:var(--brand);font-weight:600}
+.seoCols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.seoRanks,.seoPair,.seoTrend{display:flex;gap:12px;align-items:center}
+.seoRanks{justify-content:space-around;text-align:center;padding:18px;background:#f6f7fc;border-radius:12px;margin:12px 0}
+.seoRanks b{font-size:23px;display:block}
+.seoTrend{height:60px;align-items:end;gap:3px;border-bottom:1px solid var(--line)}
+.seoTrend span{flex:1}
+.seoPair,.seoItem{border-top:1px solid var(--line);padding:14px 0;justify-content:space-between;overflow-wrap:anywhere}
+.seoPair a{width:37%}.seoPair b{min-width:76px;text-align:right}
+.seoMeter{height:8px;flex:1;background:var(--soft);border-radius:6px}
+.seoMeter div{height:100%;background:var(--brand);border-radius:6px}
+#seo .seoCols summary{color:var(--brand);padding-block:12px}
+@media(max-width:780px){.seoCols{grid-template-columns:1fr}.seoMenu{gap:1px}.seoMenu button{padding:9px 7px;font-size:13px}.seoPair a{width:55%}.seoPair{gap:6px}.seoPair b{min-width:60px}}
+@media(max-width:600px){
+.seoMenu{display:grid;grid-template-columns:repeat(3,1fr);gap:2px}
+.seoMenu button{font-size:12px;padding:8px 2px}
+.seoMenu button:nth-child(2){white-space:nowrap}
+}
+#seo h1 select{font-size:18px;letter-spacing:0;padding:7px 10px;color:var(--brand);background:white;cursor:pointer;vertical-align:middle;min-width:170px}
+#seo .seoRow span{overflow-wrap:anywhere;min-width:0}
+#seo .seoHead{scroll-margin-top:14px}
+@media(max-width:600px){#seo h1 select{font-size:15px;max-width:79%}#seo .seoRow span:nth-child(4){max-width:127px}}
+@media(max-width:820px){
+ #seo .seoRow{grid-template-columns:minmax(0,1fr)}
+}
+.seoTop{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+#seo .seoTop button{display:flex;flex-direction:column;text-align:left;background:white;border:1px solid var(--line);border-radius:15px;gap:6px;padding:19px;color:var(--ink);font-weight:400}
+#seo .seoTop button:hover{border-color:var(--brand)}
+#seo .seoTop strong{font-size:16px;margin-bottom:6px}
+#seo .seoTop b{font-size:32px;line-height:1.15;letter-spacing:-1px;color:var(--brand)}
+#seo .seoTop small{margin-top:auto;padding-top:5px}
+#seo .seoTop button:first-child{background:linear-gradient(112deg,#30248e,#5442dd);color:white}
+#seo .seoTop button:first-child b,#seo .seoTop button:first-child small{color:white}
+.seoRankLine{width:100%;display:flex;justify-content:space-between;align-items:center;gap:4px;flex-wrap:wrap}
+.seoRankLine em{font-size:18px;font-weight:600;font-style:normal}
+.seoActions{display:flex;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--muted);gap:10px;margin-top:8px}
+.seoActions button{color:var(--brand);font-weight:600}
+.seoActions button:last-child{margin-left:auto;background:var(--soft)}
+#seo .seoMenu{margin-top:7px}
+#seo .seoHead>div{display:flex;flex-wrap:wrap}
+@media(max-width:1100px){#seo .seoTop{grid-template-columns:1fr 1fr}}
+@media(max-width:820px){
+ #seo .seoRow span:nth-child(2):before{content:"Техника "}
+ #seo .seoRow span:nth-child(3):before{content:"Контент "}
+ #seo summary.seoRow{grid-template-columns:auto auto minmax(0,1fr) 9px}
+ #seo .seoTop button{padding:13px;gap:4px}
+ #seo .seoTop strong{font-size:14px}
+ #seo .seoTop b{font-size:26px}
+ #seo .seoTop span,#seo .seoTop small{font-size:12px}
+ .seoRankLine em{font-size:14px}
+ #seo .seoTop{gap:8px}
+ .seoActions{gap:4px}
+ .seoActions span{order:3;flex-basis:100%}
+}
+@media(max-width:370px){#seo .seoTop button{padding:9px}#seo .seoRow span{font-size:11px}}
