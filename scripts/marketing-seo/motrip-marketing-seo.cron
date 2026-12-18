@@ -1,0 +1,2 @@
+# UTC. 08:15 Europe/Moscow. Keep last good dashboard on failure.
+15 5 * * * root /usr/bin/timeout 480 /usr/bin/python3 -I -B /opt/motrip-seo/marketing/update.py >> /var/lib/motrip-seo/marketing.log 2>&1

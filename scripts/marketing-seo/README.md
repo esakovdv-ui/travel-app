@@ -1,0 +1,21 @@
+# Marketing cabinet SEO
+Build only on the private host. Never commit the cabinet, contacts, responses or credentials.
+Run from this directory, kept alongside the parent motrip_search.py. Generate the template
+with python3 build.py /private/path/to/original.html > /private/path/to/staged.html
+then python3 -I -B update.py /private/path/to/staged.html. Test with python3 -I -B test_dashboard.py.
+Keep the original password-protected deployment and a private copy for rollback.
+Replace /var/www/marketing.motrip.ru/index.html atomically. Install motrip-marketing-seo.cron
+in /etc/cron.d/motrip-marketing-seo, mode 0644. The updater replaces only the marked JSON.
+Reapply build.py to the new unpublished base when the communications UI changes.
+The weekly report and this job share report.lock. Check /var/lib/motrip-seo/marketing.log.
+Local screenshots and seeded metrics for test cases do not belong in the repository.
+
+Only enable paid calls after separate approval and billing setup. Root-only /opt/motrip-seo/search-cloud.json
+contains enabled (boolean), folder and key. Each Friday the first run reserves at most 10 GetTop
+and 3 GenSearch attempts, in kopecks, with no retries. Monthly guard 100 RUB for these
+requests at https://yandex.cloud/ru/docs/search-api/pricing as of 18 Dec 2026.
+Recheck rates before enabling. This is not a billing-account cap.
+Failure retains the previous dated sample. Wordstat baseline transcribed from Russian
+all-device export 14 Nov to 13 Dec. GEO baseline sampled in Moscow 18 Dec 2026 in
+Yandex Search. Do not equate API answers with the interactive Alice UI.
+AI suggestions are curated copy, filtered by current checks, not automatic changes.
