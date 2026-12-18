@@ -1,3 +1,4 @@
+import signal
 import os, sys, json, fcntl, tempfile, datetime as dt
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -26,6 +27,24 @@ def insert(html,feed):
     return prefix+BEG+raw+END+suffix
 
 
+def snapshot(domain, previous, slot):
+    def timeout(*_):
+        raise TimeoutError()
+    handler = signal.signal(signal.SIGALRM,timeout)
+    signal.alarm(90)
+    try:
+        latest = scan('https://'+domain)
+        slot['audits'] = [previous[-1] if previous else latest,latest]
+    except Exception as exc:
+        print(domain,type(exc).__name__,flush=True)
+        if not previous:
+            raise
+        slot.update(audits=previous,stale=True,delay=isinstance(exc,TimeoutError) or 'Timeout' in type(exc).__name__)
+    finally:
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM,handler)
+
+
 def refresh(index):
     current = index.read_text()
     _,old,_ = unpack(current)
@@ -39,14 +58,11 @@ def refresh(index):
         measure(STATE,HERE.parent/'search-cloud.json',feed,now.date())
     except Exception as exc:
         print('cloud',type(exc).__name__)
-    snapshots = old.get('audits',[])
-    try:
-        latest = scan()
-        feed['audits'] = [snapshots[-1] if snapshots else latest,latest]
-    except Exception:
-        if not snapshots:
-            raise
-        feed.update(audits=snapshots, stale=True)
+    snapshot('motrip.ru',old.get('audits',[]),feed)
+    prior = old.get('online',{}).get('audits',[])
+    if not prior:
+        prior = [json.loads((HERE/'online-baseline.json').read_text())]*2
+    snapshot('online.mosgortur.ru',prior,feed['online'])
     feed.update(time=now.isoformat(),search=collect(now.date(),old.get('search',{})))
     result = insert(current,feed)
     if index.read_text()!=current:

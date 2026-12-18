@@ -18,33 +18,55 @@ function seoAudit({rows,time}){
  const err=list.reduce((n,x)=>n+x.errors.length,0),warn=list.filter(x=>x.warn).length,total=list.length*8,ok=total-err-warn
  return {list,err,warn,total,ok,score:Math.round(1000*ok/total)/10,date:new Date(time).toLocaleString('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}
 }
-const [seoOld,seoNow]=seoData.map(seoAudit)
+let seoSecond=location.hash==='#seo-online'
+let seoFeed,seoData,seoOld,seoNow,seoHost
+function seoDomain(second){
+ seoSecond=second
+ seoFeed=second?seoRoot.online:seoRoot
+ seoData=seoFeed.audits
+ ;[seoOld,seoNow]=seoData.map(seoAudit)
+ seoHost=second?'online.mosgortur.ru':'motrip.ru'
+ seoFilter=0
+}
+function seoChange(second){
+ seoDomain(second)
+ history.replaceState(null,'',second?'#seo-online':'#seo')
+ seoRender()
+}
+window.addEventListener('hashchange',()=>{
+ if(['#seo','#seo-online'].includes(location.hash)){
+  if(dirty){history.replaceState(null,'','#report');return}
+  seoDomain(location.hash==='#seo-online')
+  go(16)
+ }
+})
 let seoFilter=0
+seoDomain(seoSecond)
 function seoRender(){
  const {list,score,ok,total,err,warn,date}=seoNow
  const fmt=n=>n.toLocaleString('ru-RU')
  const flagged=list.filter(x=>x.errors.length||x.warn)
  const filters=[['Все страницы',list],['Проверить',flagged],['Без замечаний',list.filter(x=>!flagged.includes(x))]]
- $('main').innerHTML=`<div id="seo">${heading('SEO · motrip.ru',`<div class="line"><small>Аудит · ${date} мск</small><button class="primary" onclick="seoCompare()">Было и стало</button></div>`)}
+ $('main').innerHTML=`<div id="seo">${heading('SEO <select aria-label="Сайт для аудита" onchange="seoChange(this.value===&quot;online&quot;)"><option value="main" '+(!seoSecond?'selected':'')+'>motrip.ru</option><option value="online" '+(seoSecond?'selected':'')+'>online.mosgortur.ru</option></select>',`<div class="line"><small>Аудит · ${date} мск</small><button class="primary" onclick="seoCompare()">Было и стало</button></div>`)}
  <div class="seoTop"><section class="seoHero"><div><div>Технический аудит</div><h2>${err?err+' ошибок':'Ошибок нет'}${warn?', предупреждений — '+warn:''}</h2>
  <p>${ok} из ${total} проверок пройдено на ${list.length} страницах из sitemap</p>
  <button onclick="seoPick(1)">Разобрать замечания</button><button onclick="seoRules()">Как считаем</button></div><div class="seoRing" style="--pct:${score}%"><b>${fmt(score)}%</b></div></section>
  <section class="seoAside"><h2>Видимость в поиске</h2>
- <a href="https://webmaster.yandex.ru/site/https:motrip.ru:443/efficiency/statistics/" target="_blank" rel="noreferrer"><b>Яндекс Вебмастер</b><span>${seoEsc(seoFeed.search.ya.status)}</span></a>
- <a href="https://search.google.com/search-console/users?resource_id=https%3A%2F%2Fmotrip.ru%2F" target="_blank" rel="noreferrer"><b>Google Search Console</b><span>${seoEsc(seoFeed.search.gg.status)}</span></a>
+ <a href="https://webmaster.yandex.ru/site/https:${seoHost}:443/efficiency/statistics/" target="_blank" rel="noreferrer"><b>Яндекс Вебмастер</b><span>${seoEsc(seoFeed.search.ya.status)}</span></a>
+ <a href="https://search.google.com/search-console/users?resource_id=https%3A%2F%2F${seoHost}%2F" target="_blank" rel="noreferrer"><b>Google Search Console</b><span>${seoEsc(seoFeed.search.gg.status)}</span></a>
  <small><button onclick="seoSwitch(1)">Позиции, показы и клики</button></small></section></div>
  <div class="seoMenu">${['Аудит','Позиции и трафик','Wordstat','GEO','Советы ИИ'].map((label,i)=>`<button aria-pressed="${i===seoView}" onclick="seoSwitch(${i})">${label}</button>`).join('')}</div>
- ${seoFeed.stale?'<p class="attention">Обход не завершён. Показана предыдущая проверка.</p>':''}
+ ${seoFeed.stale?`<p class="attention">${seoFeed.delay?'Сервер не дождался ответа сайта.':'Сервер не завершил обход.'} Попытка · ${new Date(seoRoot.time).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})} мск. Показан последний успешный замер.</p>`:''}
  <div id="seoPanel">${seoView?seoPanelContent():`<div class="seoHead"><h2>Страницы сайта</h2><div>${filters.map(([label,arr],i)=>`<button aria-pressed="${seoFilter===i}" onclick="seoPick(${i})">${label} ${arr.length}</button>`).join('')}</div></div>
  <div class="seoList"><div class="seoRow seoLabels"><span>Страница</span><span>Проверки</span><span>Ссылаются</span><span>Что проверить</span></div>
  ${[...filters[seoFilter][1]].sort((a,b)=>b.errors.length-a.errors.length||b.warn-a.warn||(b.title[0]||'').length-(a.title[0]||'').length).map(r=>{
  const problem=r.errors[0]?.[2]||(r.warn?'Title · '+r.title[0].length+' зн.':'Всё в порядке')
- return `<details><summary class="seoRow"><span><b>${seoEsc(r.h1[0]||r.path)}</b><small>${seoEsc(r.path)}</small></span><span>${r.checks.filter(c=>c[1]).length} из 8</span><span data-links="Ссылки · ${r.incoming.length}">${r.incoming.length} стр.</span><span class="${r.errors.length?'bad':r.warn?'attention':'pass'}">${problem}</span></summary>
+ return `<details><summary class="seoRow"><span><b>${seoEsc(r.h1[0]||"Нет H1")}</b><small>${seoEsc(r.path)}</small></span><span>${r.checks.filter(c=>c[1]).length} из 8</span><span data-links="Ссылки · ${r.incoming.length}">${r.incoming.length} стр.</span><span class="${r.errors.length?'bad':r.warn?'attention':'pass'}">${problem}</span></summary>
  <div class="seoDetail"><div><small>Предпросмотр · поисковик может изменить текст</small><h3>${seoEsc(r.title[0]||'Без заголовка')}</h3>${seoEsc(r.description[0]||'Без описания')}
  ${r.warn?'<p>Проверьте, помещается ли главное в начало заголовка. 65 знаков — внутренний ориентир.</p>':''}
- <a target="_blank" rel="noreferrer" href="https://motrip.ru${seoEsc(r.path)}">Открыть страницу</a><p><b>Совет ИИ</b> · ${seoEsc(seoAdvice(r))}</p></div>
+ <a target="_blank" rel="noreferrer" href="https://${seoHost}${seoEsc(r.path)}">Открыть страницу</a><p><b>Совет ИИ</b> · ${seoEsc(seoAdvice(r))}</p></div>
  <div>${r.checks.map(([k,v])=>`<div class="${v?'pass':'attention'}">${v?'✓':'!'}　${k}</div>`).join('')}
- <details><summary>Откуда ведут ссылки</summary>${r.incoming.map(x=>`<a href="https://motrip.ru${seoEsc(x.path)}" target="_blank" rel="noreferrer">${seoEsc(x.path)}</a>`).join('<br>')}</details></div></div></details>`
+ <details><summary>Откуда ведут ссылки</summary>${r.incoming.map(x=>`<a href="https://${seoHost}${seoEsc(x.path)}" target="_blank" rel="noreferrer">${seoEsc(x.path)}</a>`).join('<br>')}</details></div></div></details>`
  }).join('')||'<p>Нет страниц для этого фильтра.</p>'}</div>
  `}</div><footer>Обновление на сервере ежедневно в 08:15 мск · У Wordstat и GEO свои даты замеров.</footer></div>`
 }
@@ -72,7 +94,13 @@ const seoIdeas={
  '/collections/short-trips':['Куда поехать на 3–4 дня — туры на выходные | Мои путешествия','Сравните время в пути и число полных дней на месте с учётом рейсов.']
 }
 function seoAdvice(r){
+ if(seoSecond&&r.path==='/'&&r.errors.length)return 'Сравните title главной с /partners и рекомендациями для туристов. Проверьте обычные ссылки на главную из меню и логотипа.'
+ if(seoSecond&&r.title[0]===seoNow.list.find(x=>x.path==='/')?.title[0]&&r.path!=='/')return 'В исходном HTML указан title главной. Проверьте адрес в sitemap, ответ до запуска JavaScript и каноническую ссылку.'
  if(r.errors.length)return r.errors.map(c=>c[2]).join('. ')+'. После правки повторите проверку.'
+ if(seoSecond){
+ const tips={'/kids/':'Сравните смены по возрасту, датам, региону и возможности оплаты сертификатом.','/tours/':'Сгруппируйте туры по России по городу выезда и длительности.', '/hotels/':'Разделите условия бронирования с сертификатом и без него.', '/':'Свяжите разделы детского отдыха, семейных туров и инструкцию по сертификату.', '/family-tours/':'Явно отделите архив от доступных к бронированию программ.'}
+ return tips[r.path]||'Проверьте, легко ли перейти от условий программы к выбору дат и бронированию.'
+ }
  const idea=seoIdeas[r.path]
  if(!idea)return 'Проверьте соответствие заголовка запросу и добавьте ссылку на подходящий поиск.'
  return (r.warn||r.path==='/')&&idea[0]!==r.title[0]?'Вариант title — «'+idea[0]+'». '+idea[1]:idea[1]
@@ -101,11 +129,12 @@ function seoPanelContent(){
  const data=[...demand.rows].sort((a,b)=>b[1]-a[1])
  return `<section><h2>Спрос по России · Wordstat</h2><p>${seoEsc(demand.period)} · все устройства · ${demand.auto?'API':'сохранённый замер'}</p>
  ${data.map(([q,n])=>`<div class="seoPair"><a target="_blank" rel="noreferrer" href="https://wordstat.yandex.ru/?pageType=top-queries&regions=225&query=${encodeURIComponent(q)}">${seoEsc(q)}</a><div class="seoMeter"><div style="width:${100*n/Math.max(1,data[0][1])}%"></div></div><b>${seoNum(n)}</b></div>`).join('')}
- <p>Фразы пересекаются. Частотность нельзя суммировать или считать числом покупателей.</p></section>`
+ <p>Это рыночный спрос по теме сайта. Фразы пересекаются. Частотность нельзя суммировать или считать числом покупателей.</p></section>`
  }
+ if(seoView===3&&seoSecond)return `<section><h2>Упоминания online.mosgortur.ru</h2><p>Замеров по этому домену пока нет. Упоминание организации без ссылки на витрину не подтверждает цитирование сайта.</p>${['Где найти детский лагерь по сертификату в Москве?','Как забронировать семейный отдых по сертификату МОСГОРТУР?','Где выбрать детский лагерь дневного пребывания в Москве?'].map(q=>`<div class="seoItem"><a href="https://ya.ru/search/?lr=213&text=${encodeURIComponent(q)}" target="_blank" rel="noreferrer">${q}</a></div>`).join('')}</section>`
  if(seoView===3)return `<section><h2>Упоминания Motrip · ${geo.rows.filter(x=>x[1]).length} из ${geo.rows.length} ответов</h2><p>${seoEsc(geo.engine)} · ${seoEsc(geo.date)} · ${geo.auto?'API':'ручной замер'}</p>
  ${geo.rows.map(([q,hit,sites])=>`<div class="seoItem"><b>${seoEsc(q)}</b><p>${hit?'Есть упоминание или ссылка':'Упоминаний не найдено'} · <a target="_blank" rel="noreferrer" href="https://ya.ru/search/?lr=213&text=${encodeURIComponent(q)}">Проверить в Яндексе</a></p><small>Примеры источников · ${seoEsc(sites.join(', ')||'нет ссылок')}</small></div>`).join('')}
  <p>Проверяем название бренда и домен в ответе. Это выборка вопросов, ответы могут меняться.</p></section>`
  return `<section><h2>Рекомендации по страницам</h2><p>Редакторские варианты ИИ от 18.12.2026. Список учитывает текущие ошибки и длину title. Изменения на сайт не вносятся.</p>
- ${[...seoNow.list].sort((a,b)=>b.errors.length-a.errors.length||b.warn-a.warn).map(r=>`<div class="seoItem"><a href="https://motrip.ru${seoEsc(r.path)}" target="_blank" rel="noreferrer"><b>${seoEsc(r.h1[0]||r.path)}</b></a><p>${seoEsc(seoAdvice(r))}</p><small>Сейчас · ${seoEsc(r.title[0]||'нет title')}</small></div>`).join('')}</section>`
+ ${[...seoNow.list].sort((a,b)=>b.errors.length-a.errors.length||b.warn-a.warn).map(r=>`<div class="seoItem"><a href="https://${seoHost}${seoEsc(r.path)}" target="_blank" rel="noreferrer"><b>${seoEsc(r.h1[0]||"Нет H1")}</b></a><p>${seoEsc(seoAdvice(r))}</p><small>Сейчас · ${seoEsc(r.title[0]||'нет title')}</small></div>`).join('')}</section>`
 }

@@ -19,3 +19,11 @@ Failure retains the previous dated sample. Wordstat baseline transcribed from Ru
 all-device export 14 Nov to 13 Dec. GEO baseline sampled in Moscow 18 Dec 2026 in
 Yandex Search. Do not equate API answers with the interactive Alice UI.
 AI suggestions are curated copy, filtered by current checks, not automatic changes.
+
+# Second property
+Use the current three-tab communications HTML (local30), not the legacy five-tab prototype.
+Set online-baseline.json with a public scan of https://online.mosgortur.ru before the first
+run, or use an existing dual-domain feed. The VPS refreshes both sitemap audits independently.
+On a timeout the prior result and its original date stay visible with a warning.
+Only motrip.ru is currently connected to the private API collectors and weekly cloud budget.
+The second site's demand is dated 15 Nov to 14 Dec 2026. A question link is not a measured answer.
