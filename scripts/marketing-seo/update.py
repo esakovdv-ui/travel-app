@@ -64,6 +64,8 @@ def refresh(index):
         prior = [json.loads((HERE/'online-baseline.json').read_text())]*2
     snapshot('online.mosgortur.ru',prior,feed['online'])
     feed.update(time=now.isoformat(),search=collect(now.date(),old.get('search',{})))
+    for slot, last in [(feed,old),(feed['online'],old.get('online',{}))]:
+        slot['previous'] = {key:last[key] for key in ('search','geo') if key in last}
     result = insert(current,feed)
     if index.read_text()!=current:
         raise RuntimeError('Cabinet changed')

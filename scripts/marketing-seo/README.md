@@ -27,3 +27,11 @@ run, or use an existing dual-domain feed. The VPS refreshes both sitemap audits 
 On a timeout the prior result and its original date stay visible with a warning.
 Only motrip.ru is currently connected to the private API collectors and weekly cloud budget.
 The second site's demand is dated 15 Nov to 14 Dec 2026. A question link is not a measured answer.
+
+## Split metrics
+Run node scores.test.cjs. HTTP, canonical, noindex and incoming links are technical
+checks. Content covers H1 and unique metadata only. Length is advisory.
+Top-10 coverage is separate for each source. Unknown values never count as zero.
+Use upgrade.py with the current integrated private HTML and a separate staging
+path to preserve the communications UI. Compare the resulting data block with the
+original before replacing. The next daily refresh stores one prior search/GEO snapshot.
