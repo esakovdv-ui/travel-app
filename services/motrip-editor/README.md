@@ -1,0 +1,22 @@
+# Motrip editor
+
+Run with Node 20 and sharp 0.34.5. Supply the site font subsets for Manrope and Unbounded as fonts/*.woff2 and run python3 build-fonts.py with fonttools and Brotli to create glyphs.json. Keep generated assets and bot data outside Git. Run node --test deals.test.mjs before restarting the service.
+
+The service reads config.json (owner-independent channel, channelId and username), queue.json and state.json (pre-authorized numeric owner, posts, offset) from its private state directory. Use systemd LoadCredential for the token. Never run two pollers on one token.
+
+Daily searches follow three Thursdays over three consecutive weeks. The first valid price of the Moscow calendar day is saved in prices.json, retained for fourteen days plus today. No interpolation. Prices are minima for the same hotel, dates, occupancy, departure and board, with no guarantee of identical flights or room type.
+
+Gallery drafts verify the partner hotel page against the package and family before preview. Optional gallery-order.json maps hotel IDs to preferred image IDs from that hotel. Keep this local. A single cover is used if no extra images load. Only the owner sees the review controls. An approved album reuses the Telegram file IDs and caption from the private preview.
+
+Owner-only desk commands: /week suggests seven Moscow dates, /stock shows paginated drafts, /draft accepts a plain text post, /pulse calculates a dated median by destination from today's first observations. A pulse requires six comparable hotels per destination and expires at Moscow midnight. The week is a suggestion only. No timer publishes anything. The optional private library.json follows queue.json with unique IDs, title and kind (guide, poll, game, budget, hotel, putesha, story). Keep author content and the library outside Git.
+
+The owner-only /news briefing reads five public Telegram previews at 09:00 and 16:00 Moscow (catch-up until 22:00). /news_off and /news_on control this module. /pause also pauses it. At most one private briefing per day carries up to two rule-based drafts. A partial fetch is labeled. All feeds unavailable triggers an hourly retry. A failed private notification remains available via /news. Counts cover visible filtered items only. Source posts expire after 48 hours. No automatic channel delivery. Check the quoted headline and facts before approval.
+
+Codex handoff: exchange.mjs brief exports public sources, aggregate results and topic titles. submit reads dated JSON on stdin (day and one or two posts with title, text, basis), validates and queues one private edition. status only reports state. The bot consumes this local inbox and never accepts a chat ID or publication instruction from it. Owner commands /ai, /ai_off, /ai_on, /stats. Template alerts wait until 16:00 when AI is enabled. The news overview stays available all day. Counters are sampled every 30 minutes from the public preview and frozen at 24–26 hours when observed. Archive counters are shown separately. No subscriber identities. Package searches retain the original family cohort and independently track two adults.
+
+/today brings the weekly suggestion, live AI copy, news, packages and /dates together. /dates compares hotel-only Mon–Wed and Fri–Sun stays for two adults, without meals. Matching 4–5 star properties must share a board/bundle and cancellation class. Only weekday savings of 15% or more qualify. The operator must check actual room terms. Confirmations re-fetch both dates, reject changed offers and lock individual entries after a shared post. The MAX action only returns private copy. Optional private pilot-city.json with city and Moscow day preloads one city on first startup without delivery or a new timer.
+
+## Очередь редактора
+/menu и /today показывают готовые посты. В «Ещё» доступны дополнительные материалы и генерация предложений двух отелей на ближайшую пятницу через 7–13 дней. У новых предложений есть три вертикальных кадра 1080×1920 для личного просмотра. Сторис не публикуются автоматически. Подтверждение действует пять минут для одного сообщения и одной площадки.
+
+Для отправки текста в MAX настройте maxChannelId (числовой ID канала), maxName в config.json и отдельный LoadCredential=max-token:/etc/motrip-editor/max-token в systemd. Без подключения доступна только копия текста. Токен хранить вне репозитория. Сообщение с неопределённым результатом не повторять до сверки. См. https://dev.max.ru/docs-api/methods/POST/messages
