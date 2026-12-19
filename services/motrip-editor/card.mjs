@@ -136,3 +136,20 @@ export async function makeSlide(id,url){
  <g transform="translate(0 -369) scale(.65)">${mark()}</g></svg>`
  return (await framed(photo)).resize(900,900).composite([{input:Buffer.from(overlay),gravity:"north"}]).jpeg({quality:92}).toBuffer()
 }
+
+export async function story(id,url,lines,index,hotel){
+ const raw=await sourcePhoto({id,photos:[url]})
+ const photo=await (await framed(raw)).resize(1080,1060).jpeg({quality:94}).toBuffer()
+ const svg=`<svg width="1080" height="1920" xmlns="http://www.w3.org/2000/svg">
+ <rect width="1080" height="1920" fill="${blue}"/>
+ <g transform="translate(0 -383)">${mark()}</g>
+ ${text('0'+(index+1)+' / 03',1012,280,36,225,cream,head,true)}
+ <rect y="1300" width="1080" height="620" fill="${blue}"/>
+ ${text(lines[0],58,1395,72,962,'#ffcd25',head)}
+ ${text(lines[1],60,1490,53,960,'white')}
+ ${text(lines[2],60,1565,53,960,'white')}
+ ${text(hotel,60,1655,34,960,cream,head)}
+ </svg>`
+ const base=await sharp(Buffer.from(svg)).png().toBuffer()
+ return sharp(base).composite([{input:photo,top:330,left:0},{input:await sharp(base).extract({left:0,top:1300,width:1080,height:620}).png().toBuffer(),top:1300,left:0}]).jpeg({quality:93}).toBuffer()
+}

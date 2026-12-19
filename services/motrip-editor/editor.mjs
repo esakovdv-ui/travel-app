@@ -1,3 +1,5 @@
+import {campaign,art,sameSale,weekend} from './campaign.mjs'
+import {connected,copy,publishMax} from './social.mjs'
 import {cities,comparison,roundup,maxCopy,monday,offers,shortlist,unchanged} from './windows.mjs'
 import {issue} from './writer.mjs'
 import {readChannel,mergeStats,analyze} from './audience.mjs'
@@ -20,7 +22,8 @@ function save(){
  fs.renameSync(state+'.tmp',state)
 }
 const names={pin:'Закреп',poll:'Опрос',pool:'Бассейн',bed:'Спальные места',compare:'Цена тура'}
-const {channel,channelId,username}=JSON.parse(fs.readFileSync(dir+'config.json'))
+const config=JSON.parse(fs.readFileSync(dir+'config.json'))
+const {channel,channelId,username}=config
 if(!s.owner || !Number.isSafeInteger(channelId) || !/^@[a-zA-Z0-9_]+$/.test(channel))throw Error('Missing configuration')
 for(const p of queue){
  if(!['sendMessage','sendPoll'].includes(p.method)||p.body.chat_id!==channel)throw Error('Invalid queue')
@@ -42,6 +45,7 @@ const button=(text,callback_data)=>({text,callback_data})
 const status=id=>s.posts[id]?.status||'Черновик'
 const body=p=>({...p.body,...(s.posts[p.id]?.text?{text:s.posts[p.id].text}:{}),chat_id:channelId})
 const hash=p=>createHash('sha256').update(p.layout||'').update(JSON.stringify(p.slides||[])).update(JSON.stringify(body(p))).digest('hex').slice(0,16)
+const keyFor=p=>p.id+':'+hash(p)
 const title=p=>p.deal?'✈ '+p.deal.hotel:p.kind==='author'?Array.from(body(p).text.split('\n')[0]).slice(0,30).join(''):p.title||names[p.id]||p.id
 const view=(p,prefix='')=>[button(prefix+title(p)+' · '+status(p.id),'view:'+p.id)]
 function reset(){
@@ -70,7 +74,7 @@ async function measure(){
   console.log('Audience samples',Object.keys(metrics.posts).length)
  }finally{measuring=false}
 }
-const activeAI=()=>s.aiDrafts.filter(p=>Date.now()<p.until)
+const activeAI=()=>s.aiDrafts.filter(p=>!p.archived&&Date.now()<p.until)
 async function writing(){
  reset()
  const items=activeAI()
@@ -105,10 +109,7 @@ async function receive(){
    s.aiDrafts=s.aiDrafts.filter(p=>now-p.created<30*expire)
    s.aiDrafts.unshift(...posts)
    s.aiDay=day;save();fs.unlinkSync(path)
-   const summary=posts.map(p=>p.body.text).join('\n\n———\n\n')
-   const intro='✍ Мои путешествия · на согласование\n\n'
-   await api('sendMessage',{chat_id:s.owner,text:intro+(summary.length<=3950?summary:posts.map(p=>p.title).join('\n')),
-     link_preview_options:{is_disabled:true},reply_markup:{inline_keyboard:[...posts.map(p=>view(p)),[button('Сегодня','today'),button('Даты решают','windows')],[button('Отклик','stats')]]}})
+   for(const p of posts)await preview(p)
    s.aiDelivered=day;save()
    console.log('Private AI review delivered',day,posts.length)
  }finally{receiving=false}
@@ -180,20 +181,18 @@ function ready(p){
 const dateRow=p=>[button(p.deal.q.name+' · '+p.deal.hotel.slice(0,24)+' · '+p.deal.price.toLocaleString('ru-RU')+' ₽ · '+status(p.id),'view:'+p.id)]
 async function today(){
  reset()
- const items=materials().filter(ready)
- const fresh=items.filter(p=>p.ai||p.deal||p.snapshot||p.radar)
- const planned=plan(items,s,Date.now())[0]
- const rows=planned?[view(items.find(p=>p.id===planned[1]),'План · ')]:[]
- for(const p of fresh.filter(p=>!p.window))rows.push(view(p))
- const picks=fresh.filter(p=>p.window)
- for(const g of groups().filter(ready))rows.push(view(g))
- if(picks.length)rows.push(...picks.slice(0,3).map(dateRow))
- rows.push([button('Даты решают','windows'),button('План недели','week')],[button('Отклик','stats'),button('Меню','list')])
- const pending=Object.values(s.posts).filter(x=>x.status==='Сверить канал').length
- return send('Сегодня · '+short(moscow().slice(0,10))+' мск\n\nТексты ИИ — '+fresh.filter(p=>p.ai).length+
-  ' · Новости — '+fresh.filter(p=>p.radar).length+'\nТуры — '+fresh.filter(p=>p.deal&&!p.window).length+' · Варианты дат — '+picks.length+
-  '\n\nВыберите один материал. Проверьте факты и условия, откройте публикацию и подтвердите её отдельно. Даты в плане рекомендательные.'+
-  (pending?'\n\nСверьте с каналом неподтверждённые отправки — '+pending+'. Повтор заблокирован.':''),rows)
+ const posts=[...activeAI(),...s.own,...groups(),...s.tours.filter(p=>Date.now()-p.created<expire)].filter(ready)
+ return send(posts.length?'Мои путешествия · выберите пост':'Готовых постов пока нет. Создайте свой или откройте подборки.',[
+ ...posts.slice(0,8).map(p=>[button(title(p),'view:'+p.id)]),
+ [button('＋ Свой пост','compose'),button('Ещё','more')]])
+}
+async function more(){
+ return send('Материалы и результаты',[
+ [button('Выходные · Сочи','new:sochi'),button('Петербург','new:spb')],
+ [button('Сравнить даты','windows'),button('Новости','news')],
+ [button('План','week'),button('Библиотека','stock')],
+ [button('Статистика','stats'),button('Мои тексты','writing')],
+ [button('← К постам','today')]])
 }
 async function dateMenu(message=''){
  reset()
@@ -225,17 +224,7 @@ async function refreshCity(city,notify=true){
   if(notify)await send('Не удалось получить обе выдачи. Проверьте /dates позже.')
  }finally{comparing=false}
 }
-async function menu(){
- reset()
- const current=materials().filter(p=>!p.window&&!p.group&&!p.ai&&!p.radar&&!p.kind&&!p.snapshot)
- return send('Мои путешествия · редакция\n\n/today — выпуск дня\n/dates — сравнение дат\n/news — новости и конкуренты\n/week — план на семь дней\n/stock — все тексты и опросы\n/pulse — сводка цен за сегодня\n/draft — добавить свой текст\n\nПубликация только после двух нажатий.',[
- [button('Сегодня','today'),button('Даты решают','windows')],
- [button('✍ Тексты ИИ','writing'),button('📈 Отклик','stats')],
- [button('🗞 Новости и конкуренты','news')],
- [button('📅 План недели','week'),button('📚 Запас','stock:0')],
- [button('📊 Сводка цен','pulse'),button('✍️ Свой текст','compose')],
- ...current.map(p=>view(p))])
-}
+const menu=today
 async function week(){
  reset()
  const items=materials()
@@ -276,26 +265,32 @@ async function showPulse(){
 async function preview(p,confirm=false){
  if((p.window||p.layout==='gallery-v1')&&!p.files&&!p.buffers&&!await attach(p))return send('Фото временно недоступны. Откройте /menu позже.')
  const b=body(p),key=p.id+':'+hash(p)
- const rows=[...(b.reply_markup?.inline_keyboard||[])]
+ const rows=[]
  const locked=['Отправлено','Сверить канал','Устарело'].includes(status(p.id))
  if(!locked){
- if(confirm)rows.push([button('Да, отправить в @moitravels','send:'+key)])
- else rows.push([button(p.window||p.group?'Условия проверены · далее':'Опубликовать…','check:'+key),button(status(p.id)==='Отложено'?'Вернуть':'Отложить','hold:'+key)])
- if(!confirm&&b.text&&!p.deal&&!p.group&&!p.snapshot)rows.push([button('Изменить текст','edit:'+key)])
+  if(confirm)rows.push([button('Да, отправить в @moitravels','send:'+key)])
+  else{
+   rows.push([button('Опубликовать в Telegram →','check:'+key)])
+   if(p.ai&&p.note)rows.push([button('Источники','sources:'+p.id)])
+   if(b.text)rows.push([button(connected(config)?'В MAX →':'Текст для MAX','mx:'+key),...(p.sale?[button('Сторис · 3 фото','story:'+key)]:[])])
+   rows.push([...(b.text&&!p.deal&&!p.group&&!p.snapshot&&!p.sale?[button('Изменить','edit:'+key)]:[]),button(status(p.id)==='Отложено'?'Вернуть':'Отложить','hold:'+key)])
+  }
  }
- if((p.window||p.group)&&!confirm)rows.push([button('Текст для MAX','max:'+key),button('К подборке','windows')])
- rows.push([button('Сегодня','today'),button('План','week'),button('Меню','list')])
+ rows.push([button(confirm?'Отмена':'Все посты','today')])
  const content=b.text||[b.question,...b.options.map(o=>'• '+o.text)].join('\n')
  const caption=(p.note||'')+(confirm?'Подтвердите публикацию в @moitravels\n\n':'')+content
  if(p.deal&&content.length>1024)throw Error('Caption too long')
  let msg
- if(p.group){
+ if(p.sale){
+   const photos=p.file?null:await art(p)
+   msg=await api('sendPhoto',{chat_id:s.owner,photo:p.file||'attach://photo0',caption:b.text,caption_entities:b.entities,reply_markup:{inline_keyboard:rows}},photos)
+   p.file=msg.photo.at(-1).file_id
+ }else if(p.group){
    await api('sendMessage',{...b,chat_id:s.owner})
    msg=await send(confirm?'Подтвердите публикацию подборки в @moitravels':p.note.split('——')[0],rows)
  }else if(p.radar||p.ai){
    const text=(confirm?'Подтвердите публикацию в @moitravels\n\n':'')+content
-   if(!confirm)rows.push([p.ai?button('К текстам ИИ','writing'):button('К обзору','news')])
-   msg=await api('sendMessage',{chat_id:s.owner,text:!confirm&&caption.length<=4096?caption:text,link_preview_options:{is_disabled:true},reply_markup:{inline_keyboard:rows}})
+   msg=await api('sendMessage',{chat_id:s.owner,text,link_preview_options:{is_disabled:true},reply_markup:{inline_keyboard:rows}})
  }else if(p.layout==='gallery-v1'){
    if(!confirm){
      await deliver(p,s.owner)
@@ -304,7 +299,7 @@ async function preview(p,confirm=false){
    msg=await send(confirm?'Подтвердите публикацию в @moitravels · фото '+p.files.length+'\n\n'+content:
      p.deal.hotel+' · '+p.files.length+' фото\n'+p.note,rows)
  }else msg=p.file?await api('sendPhoto',{chat_id:s.owner,photo:p.file,caption,reply_markup:{inline_keyboard:rows}}):await send(caption,rows)
- if(confirm){s.confirm=msg.message_id;s.pending=key}
+ if(confirm){s.confirm=msg.message_id;s.pending=key;s.destination='tg'}
  save()
 }
 async function handle(u){
@@ -316,6 +311,7 @@ async function handle(u){
    s.paused=m.text==='/pause';save()
    return send(s.paused?'Поиск туров и сбор новостей приостановлены. Включить /resume':'Поиск туров включён. Новости — /news')
  }
+ if(m.text==='/more')return more()
  if(m.text==='/start'||m.text==='/menu')return menu()
  if(m.text==='/today')return today()
  if(m.text==='/dates')return dateMenu()
@@ -340,14 +336,27 @@ async function handle(u){
    s.own.unshift(item);reset();return preview(item)
  }
  const p=[...queue,...s.own,...activeAI(),...activeNews()].find(p=>p.id===s.edit)
- if(p&&m.text&&m.text.length<=3900&&!m.text.startsWith('/')){
+ if(p&&ready(p)&&!p.sale&&m.text&&m.text.length<=3900&&!m.text.startsWith('/')){
  s.posts[p.id]={text:m.text,status:'Изменено'};delete s.edit;delete s.pending;delete s.confirm;save();return preview(p)
  }
- return send('Откройте /menu для работы с материалами.')
+ return today()
  }
  await api('answerCallbackQuery',{callback_query_id:c.id}).catch(()=>{})
  const [act,id,digest]=(c.data||'').split(':')
- if(act==='today')return today()
+ if(act==='more')return more()
+ if(act==='new'&&['sochi','spb'].includes(id)){
+   const start=weekend(Date.now())
+   const last=s.aiDrafts.find(p=>p.sale?.key===id&&p.sale.start===start&&!p.archived&&status(p.id)!=='Устарело')
+   if(last&&['Отправлено','Сверить канал'].includes(status(last.id)))return send('Этот выпуск уже отправлялся. Проверьте канал.')
+   await send('Ищу цены на две ночи с '+start.split('-').reverse().join('.')+'…')
+   const fresh=await campaign(id,start,channel)
+   if(!fresh)return send('На эти даты нет двух доступных тарифов. Попробуйте другое направление.',[[button('Ещё','more')]])
+   if(last)last.archived=true
+   s.aiDrafts.unshift(fresh);save()
+   return preview(fresh)
+ }
+ if(act==='sources'&&activeAI().find(p=>p.id===id)?.note)return send(activeAI().find(p=>p.id===id).note.split('——')[0])
+ if(act==='today'||act==='list')return today()
  if(act==='windows')return dateMenu()
  if(act==='compareDates'&&Object.hasOwn(cities,id)){
    reset()
@@ -362,23 +371,53 @@ async function handle(u){
  if(act==='compose')return compose()
  if(act==='pulse')return showPulse()
  const p=materials().find(p=>p.id===id)
- const confirmed=s.confirm===m.message_id&&s.pending===id+':'+digest
+ const confirmed=s.confirm===m.message_id&&s.pending===id+':'+digest&&(s.destination||'tg')===(act==='mxsend'?'max':'tg')
  delete s.pending;delete s.confirm;delete s.edit;save()
+ if(!p&&s.aiDrafts.some(item=>item.id===id&&item.archived))return send('Этот текст заменён. Откройте свежие варианты.',[[button('Новые посты','today')]])
+ if(!p&&id?.startsWith('sale'))return send('Срок предложения истёк.',[[button('Все посты','today')]])
  if(!p&&id?.startsWith('dates'))return send('Подборка обновилась или устарела. /dates')
  if(!p&&id?.startsWith('ai'))return send('Срок черновика истёк. /ai')
  if(!p&&id?.startsWith('rad'))return send('Срок черновика истёк. Свежие темы /news')
  if(!p&&id?.startsWith('pulse'))return send('Сводка устарела. Новый срез /pulse')
- if(!p&&id?.startsWith('tour'))return send('Предложение устарело. Актуальные материалы в /menu')
+ if(!p&&id?.startsWith('tour'))return send('Срок предложения истёк. Публикации не было.',[[button('Свежие посты','today')]])
  if(!p)return menu()
- if(act==='max'&&(p.window||p.group)&&digest===hash(p)&&status(id)!=='Устарело'){
-   await send('Текст для MAX придёт отдельно. Перед размещением заново проверьте обе цены.')
-   return api('sendMessage',{chat_id:s.owner,text:maxCopy(p),link_preview_options:{is_disabled:true}})
+ if(status(id)==='Устарело')return send('Цена или условия изменились. Старый пост снят.',[[button('Свежие посты','today')]])
+ if(act==='story'&&p.sale&&digest===hash(p)){
+  const images=await art(p,true)
+  return api('sendMediaGroup',{chat_id:s.owner,media:images.map((_,i)=>({type:'photo',media:'attach://photo'+i}))},images)
  }
- if(act==='view'||digest!==hash(p)||['Отправлено','Сверить канал','Устарело'].includes(status(id)))return preview(p)
- if(act==='hold'){s.posts[id]={...s.posts[id],status:status(id)==='Отложено'?'Черновик':'Отложено'};return p.window||p.group?dateMenu():p.ai?writing():p.radar?overview():p.kind||p.snapshot?stock():menu()}
- if(act==='edit'&&p.body.text&&!p.deal&&!p.group&&!p.snapshot){s.edit=id;save();return send('Отправьте новый текст одним сообщением до 3900 знаков. Отмена /menu')}
+ const mx=act==='mxsend'
+ if((act==='mx'||act==='max'||mx)&&digest===hash(p)&&body(p).text){
+   const text=copy(body(p))
+   if(text.length>4000)return send('Текст для MAX длиннее 4000 знаков. Сократите его.')
+   if(!connected(config))return api('sendMessage',{chat_id:s.owner,text,link_preview_options:{is_disabled:true}})
+   if(s.maxPosts?.[id])return send('Этот пост уже отправлялся в MAX. Проверьте канал.')
+   if(!mx){
+     const msg=await send(text,[[button('Отправить текст в MAX · '+config.maxName,'mxsend:'+keyFor(p))],[button('Отмена','today')]])
+     s.confirm=msg.message_id;s.pending=keyFor(p);s.destination='max';s.maxTarget=config.maxChannelId;save();return
+   }
+   if(s.maxTarget!==config.maxChannelId||!confirmed)return send('Откройте MAX заново через /menu')
+ }else if(mx)return today()
+ if(status(id)==='Сверить канал')return send('Telegram не подтвердил прошлую отправку. Сверьте канал перед повтором.')
+ if(!mx&&status(id)==='Отправлено')return send('Уже опубликовано https://t.me/moitravels/'+s.posts[id].message,body(p).text?[[button('Версия MAX','mx:'+keyFor(p))]]:[])
+ if(act==='view'||digest!==hash(p))return preview(p)
+ if(act==='hold'){s.posts[id]={...s.posts[id],status:status(id)==='Отложено'?'Черновик':'Отложено'};return today()}
+ if(act==='edit'&&p.body.text&&!p.deal&&!p.group&&!p.snapshot&&!p.sale){s.edit=id;save();return send('Пришлите новый текст одним сообщением. Отмена /menu')}
  if(act==='check')return preview(p,true)
- if(act!=='send'||!confirmed||Date.now()/1000-m.date>300)return preview(p)
+ if((act!=='send'&&!mx)||!confirmed||Date.now()/1000-m.date>300)return send('Подтверждение истекло или отменено. Пост не отправлен.',[view(p)])
+ if(p.sale||p.deal||p.group)await send('Перепроверяю цену. Сообщу результат здесь.')
+ if(p.sale){
+  let updated
+  try{updated=await campaign(p.sale.key,p.sale.start,channel)}catch{return send('Поиск не ответил. Ничего не отправлено.',[view(p)])}
+  if(!sameSale(p.sale,updated?.sale)){
+    s.posts[id]={status:'Устарело'}
+    if(updated)s.aiDrafts.unshift(updated)
+    save()
+    if(!updated)return send('Предложение больше недоступно.',[[button('Все посты','today')]])
+    await send('Цена изменилась. Ничего не отправлено. Ниже новый вариант.')
+    return preview(updated)
+  }
+ }
  const selected=p.group?windows().filter(item=>p.parts.includes(item.id)):p.window?[p]:[]
  if(p.window||p.group){
    if(p.window&&!p.files)return preview(p)
@@ -397,9 +436,26 @@ async function handle(u){
    const rows=await search(p.deal.q,true).catch(()=>null)
    if(!rows)return send('Поиск не завершился. Публикации не было. Попробуйте позже через /menu')
    if(!valid(p,rows,Date.now())){
+     const match=rows.find(d=>d.id===p.deal.id&&d.link===p.deal.link&&d.hotel===p.deal.hotel&&d.city===p.deal.city&&d.stars===p.deal.stars)
      s.posts[id]={status:'Устарело'};save()
-     return send('Цена или условия изменились. Старое предложение заблокировано. /menu')
+     if(match&&match.price!==p.deal.price){
+       const next=draft(match,Date.now(),channel)
+       next.id='tourR'+Date.now()
+       if(await attach(next)){
+         s.tours.unshift(next);save()
+         await send('Цена изменилась. Публикации не было. Новый вариант ниже.')
+         return preview(next)
+       }
+     }
+     return send(match?'Тур больше не проходит отбор по выгоде. Публикации не было.':'Нет прежнего предложения на эти даты. Публикации не было.',[[button('Свежие посты','today')]])
    }
+ }
+ if((p.ai||p.radar||p.window||p.group)&&Date.now()>=p.until)return today()
+ if(mx){
+   if(Date.now()>=p.until)return today()
+   s.maxPosts??={};s.maxPosts[id]='pending';save()
+   try{s.maxPosts[id]=await publishMax(config,copy(body(p)))}catch{return send('Нет подтверждения от MAX. Проверьте канал, повтор заблокирован.')}
+   save();return send('Опубликовано в MAX · '+config.maxName)
  }
  const rights=await api('getChatMember',{chat_id:channelId,user_id:me.id}).catch(()=>null)
  if(!rights?.can_post_messages)return send('Не удалось подтвердить право публикации в @moitravels. Ничего не отправлено. /menu')
@@ -415,17 +471,38 @@ async function handle(u){
  }
  s.posts[id]={...s.posts[id],status:'Сверить канал'};save()
  const {text,...fields}=body(p)
- const result=await (p.layout==='gallery-v1'?deliver(p,channelId):p.file?api('sendPhoto',{...fields,photo:p.file,caption:text}):api(p.method,body(p))).catch(()=>null)
+ let rejected=false
+ const result=await (p.layout==='gallery-v1'?deliver(p,channelId):p.file?api('sendPhoto',{chat_id:channelId,photo:p.file,caption:text,caption_entities:fields.entities,reply_markup:fields.reply_markup}):api(p.method,body(p))).catch(e=>{rejected=e.rejected;console.error('Publish failed',id,e.rejected||'unknown');return null})
+ if(rejected){
+   for(const item of selected){
+     delete s.publishedWindows[item.deal.id+'_'+item.deal.q.start]
+     s.posts[item.id]={status:'Черновик'}
+   }
+   s.posts[id].status='Черновик';save()
+   return send('Telegram отклонил публикацию ('+rejected+'). '+(rejected===403?'Проверьте права бота.':rejected===429?'Подождите минуту и попробуйте снова.':'Проверьте текст и вложения.'),[view(p)])
+ }
  if(!result)return send('Нет подтверждения от Telegram. Проверьте канал вручную. Повтор заблокирован.')
  for(const item of selected)s.posts[item.id]={status:'Отправлено',message:result.message_id}
  s.posts[id].status='Отправлено';s.posts[id].message=result.message_id;save()
- return send('Опубликовано https://t.me/moitravels/'+result.message_id+'\n/menu')
+ return send('Опубликовано https://t.me/moitravels/'+result.message_id,[[button('Все посты','today')]])
 }
 const me=await api('getMe')
 if(me.username!==username)throw Error('Incorrect bot')
 const chat=await api('getChat',{chat_id:channel})
 if(chat.id!==channelId||chat.type!=='channel')throw Error('Channel mismatch')
 console.log('Ready',queue.length)
+const replacement=dir+'replacement.json'
+if(fs.existsSync(replacement)){
+ const revised=JSON.parse(fs.readFileSync(replacement))
+ if(!s.replacedDec19&&revised.length===2&&revised.every(p=>p.sale&&p.until>Date.now()&&p.body.chat_id===channel)){
+   for(const p of s.aiDrafts)if(/^ai202612(17|18|19)x[01]$/.test(p.id)&&!s.posts[p.id])p.archived=true
+   s.aiDrafts.unshift(...revised)
+   s.replacedDec19=true
+   reset()
+   console.log('Replaced drafts',s.aiDrafts.filter(p=>p.archived).length)
+ }
+ fs.renameSync(replacement,dir+'replacement.done.json')
+}
 // Only refresh an unreviewed, still-valid photo draft. Never post it to the channel.
 async function refreshLayout(){
  const p=s.tours.find(t=>t.file&&!t.files&&!s.posts[t.id]&&Date.now()-t.created<expire)
@@ -525,7 +602,10 @@ while(true){
  const updates=await api('getUpdates',{offset:s.offset,timeout:22,allowed_updates:['message','callback_query']})
  if(!pollOK){console.log('Polling OK');pollOK=true}
  for(const u of updates){
- try{await handle(u)}catch{console.error('Update failed')}
+ try{await handle(u)}catch(e){
+   console.error('Update failed',e.name)
+   if((u.callback_query||u.message)?.from?.id===s.owner)await send('Не удалось завершить действие. Откройте /menu и проверьте статус.').catch(()=>{})
+ }
  s.offset=u.update_id+1;save()
  }
  }catch{console.error('Polling failed');await new Promise(r=>setTimeout(r,5000))}
